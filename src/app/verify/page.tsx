@@ -11,6 +11,14 @@ import {
   type VerifierProfileRow,
 } from "@/lib/backend";
 import { clearCachedBundle } from "@/lib/hubData";
+import {
+  cleanPublicFeedDescription,
+  formatDetroitDate,
+  formatModerationStatus,
+  formatPlatformLabel,
+  formatSourceChannel,
+  formatSyncStatus,
+} from "@/lib/formatters";
 import { revalidateHubCache } from "@/app/actions";
 import { AppShell } from "@/components/AppShell";
 import { AuthGateCard, type AuthenticatedUser } from "@/components/AuthGateCard";
@@ -29,19 +37,6 @@ const CITY_DEFAULT_COORDS: Record<string, [number, number]> = {
   plymouth: [42.3714, -83.4702],
   wayne: [42.2814, -83.3863],
 };
-
-function formatDateDetroit(iso: string): string {
-  try {
-    return new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      timeZone: "America/Detroit",
-    }).format(new Date(iso));
-  } catch {
-    return iso.slice(0, 10);
-  }
-}
 
 export default function VerifyPortalPage() {
   const [checkingAuth, setCheckingAuth] = useState(true);
@@ -88,13 +83,13 @@ export default function VerifyPortalPage() {
     ]);
 
     if (subRes.error) {
-      setPortalError(subRes.error.message || "Could not load submissions queue.");
+      setPortalError(subRes.error.message || "Could not load submissions.");
     } else {
       setSubmissions((subRes.data ?? []) as IngestionSubmissionRow[]);
     }
 
     if (resRes.error) {
-      setPortalError(resRes.error.message || "Could not load directory resources.");
+      setPortalError(resRes.error.message || "Could not load directory listings.");
     } else {
       setResources((resRes.data ?? []) as ResourceRow[]);
     }
@@ -163,7 +158,7 @@ export default function VerifyPortalPage() {
       const { data } = await backend.auth.getSession();
       const accessToken = data?.session?.access_token;
       if (!accessToken) {
-        setPortalError("Session expired — please sign in again.");
+        setPortalError("Session expired. Please sign in again.");
         return;
       }
 
@@ -223,9 +218,7 @@ export default function VerifyPortalPage() {
 
       clearCachedBundle();
       await revalidateHubCache().catch(() => {});
-      setPortalMessage(
-        `Confirmed "${orgName}" open today — audit log recorded & any resident flag cleared.`
-      );
+      setPortalMessage(`Confirmed "${orgName}" open today.`);
       await loadModeratorData(isVerifier);
     } finally {
       setBusyId(null);
@@ -250,15 +243,13 @@ export default function VerifyPortalPage() {
       });
 
       if (error) {
-        setPortalError(error.message || "Could not approve and publish submission.");
+        setPortalError(error.message || "Could not publish submission.");
         return;
       }
 
       clearCachedBundle();
       await revalidateHubCache().catch(() => {});
-      setPortalMessage(
-        `Approved & published "${sub.org_name}" atomically — live now on the directory, map, and Universal Search!`
-      );
+      setPortalMessage(`Published "${sub.org_name}" to the live directory.`);
       await loadModeratorData(isVerifier);
     } finally {
       setBusyId(null);
@@ -281,7 +272,7 @@ export default function VerifyPortalPage() {
         return;
       }
 
-      setPortalMessage(`Submission "${sub.org_name}" rejected.`);
+      setPortalMessage(`Marked "${sub.org_name}" as not approved.`);
       await loadModeratorData(isVerifier);
     } finally {
       setBusyId(null);
@@ -290,37 +281,36 @@ export default function VerifyPortalPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-5xl">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className={user ? "mx-auto max-w-5xl" : "mx-auto max-w-md"}>
+        <header className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-extrabold text-slate-950 sm:text-3xl">
-              Community & Nonprofit Verifier Portal
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
+              Verifier portal
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Least-privilege Better Auth + PostgreSQL RLS protects social feed syncs,
-              the freshness radar, and atomic directory publishing.
+              Review submitted flyers, sync connected feeds, and confirm active hours.
             </p>
           </div>
           {user && (
             <button
               type="button"
               onClick={handleSignOut}
-              className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
+              className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-medium text-slate-800 hover:bg-slate-50"
             >
-              Sign Out
+              Sign out
             </button>
           )}
-        </div>
+        </header>
 
         {checkingAuth ? (
-          <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
-            Checking verifier session...
+          <div className="mt-6 rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
+            Checking session...
           </div>
         ) : !user ? (
           <div className="mt-6">
             <AuthGateCard
-              title="Sign in to Verifier Portal"
-              subtitle="Contributors can inspect their own pending submissions; administrator-approved nonprofit verifiers can sync live social feeds, clear resident flags, and atomically publish listings."
+              title="Sign in to review listings"
+              subtitle="Approved verifiers can publish listings and sync feeds. Contributors can check their submitted posts."
               onAuthenticated={async (authUser, prof) => {
                 setUser(authUser);
                 setProfile(prof);
@@ -331,30 +321,34 @@ export default function VerifyPortalPage() {
           </div>
         ) : (
           <div className="mt-6 space-y-8">
-            <div className="rounded-2xl border border-teal-200 bg-teal-50/80 px-4 py-3 text-xs text-teal-950">
-              Signed in as{" "}
-              <strong>{profile?.display_name ?? user.name ?? user.email}</strong> (
-              {user.email}) · Role:{" "}
-              <span className="rounded-full bg-teal-200/80 px-2 py-0.5 font-bold uppercase">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-700">
+              <div>
+                Signed in as{" "}
+                <strong className="font-semibold text-slate-950">
+                  {profile?.display_name ?? user.name ?? user.email}
+                </strong>{" "}
+                ({user.email})
+              </div>
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-800 capitalize">
                 {profile?.role ?? "contributor"}
               </span>
-              {!isVerifier && (
-                <p className="mt-2 text-xs text-teal-900">
-                  Your account has <strong>contributor</strong> privileges (you can post on{" "}
-                  <Link href="/submit" className="font-bold underline">
-                    /submit
-                  </Link>{" "}
-                  and view your own submissions below). To prevent self-escalation,{" "}
-                  <strong>verifier</strong> privileges are granted exclusively by an
-                  administrator in PostgreSQL.
-                </p>
-              )}
             </div>
+
+            {!isVerifier && (
+              <p className="text-xs text-slate-600">
+                Your account has contributor access. You can submit listings on{" "}
+                <Link href="/submit" className="font-medium text-[#0b5d56] hover:underline">
+                  Post
+                </Link>{" "}
+                and track your submissions below. Verifier access is granted by an
+                administrator.
+              </p>
+            )}
 
             {portalError && (
               <div
                 role="alert"
-                className="rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-xs font-semibold text-red-950"
+                className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900"
               >
                 {portalError}
               </div>
@@ -364,129 +358,115 @@ export default function VerifyPortalPage() {
               <div
                 role="status"
                 aria-live="polite"
-                className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-950"
+                className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900"
               >
                 {portalMessage}
               </div>
             )}
 
-            {/* Freshness Radar (Verifiers Only) */}
+            {/* Freshness Radar (Verifiers Only — single border strip, zero nested cards) */}
             {isVerifier && radar && (
-              <section
-                aria-labelledby="radar-heading"
-                className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs"
-              >
-                <h2 id="radar-heading" className="text-lg font-extrabold text-slate-950">
-                  Freshness Radar
+              <section aria-labelledby="radar-heading" className="space-y-3">
+                <h2 id="radar-heading" className="text-sm font-semibold text-slate-900">
+                  Freshness radar
                 </h2>
-                <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                  <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-3.5">
-                    <p className="text-xs font-bold text-rose-900 uppercase">
-                      Resident Flags
-                    </p>
-                    <p className="mt-1 text-2xl font-extrabold text-rose-950">
+                <dl className="grid divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                  <div className="p-4">
+                    <dt className="text-xs font-medium text-slate-600">Resident flags</dt>
+                    <dd className="mt-1 text-2xl font-semibold tabular-nums text-rose-700">
                       {radar.flagged.length}
-                    </p>
-                    <p className="text-xs text-rose-800">Unresolved outdated reports</p>
+                    </dd>
                   </div>
-                  <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5">
-                    <p className="text-xs font-bold text-amber-900 uppercase">
-                      Needs 30-Day Check
-                    </p>
-                    <p className="mt-1 text-2xl font-extrabold text-amber-950">
+                  <div className="p-4">
+                    <dt className="text-xs font-medium text-slate-600">Older than 30 days</dt>
+                    <dd className="mt-1 text-2xl font-semibold tabular-nums text-amber-800">
                       {radar.stale.length}
-                    </p>
-                    <p className="text-xs text-amber-800">Last verified &gt;30 days ago</p>
+                    </dd>
                   </div>
-                  <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-3.5">
-                    <p className="text-xs font-bold text-teal-900 uppercase">
-                      Active Pop-Up Events
-                    </p>
-                    <p className="mt-1 text-2xl font-extrabold text-teal-950">
+                  <div className="p-4">
+                    <dt className="text-xs font-medium text-slate-600">Active pop-up events</dt>
+                    <dd className="mt-1 text-2xl font-semibold tabular-nums text-slate-950">
                       {radar.upcoming_events.length}
-                    </p>
-                    <p className="text-xs text-teal-800">Auto-expiring after end time</p>
+                    </dd>
                   </div>
-                </div>
+                </dl>
 
                 {radar.flagged.length > 0 && (
-                  <div className="mt-4 space-y-2">
-                    <h3 className="text-xs font-bold text-rose-900 uppercase">
-                      Action Needed — Resident Outdated Reports
-                    </h3>
+                  <ul
+                    role="list"
+                    className="divide-y divide-rose-100 overflow-hidden rounded-xl border border-rose-200 bg-white"
+                  >
                     {radar.flagged.map((f) => (
-                      <div
+                      <li
                         key={f.resource_id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/40 p-3 text-xs"
+                        className="flex flex-wrap items-center justify-between gap-2 p-3.5 text-xs"
                       >
                         <div>
-                          <strong className="text-slate-950">{f.org_name}</strong> ({f.city})
-                          · {f.flag_count} flag(s)
-                          {f.latest_note ? ` — "${f.latest_note}"` : ""}
+                          <strong className="font-semibold text-slate-950">
+                            {f.org_name}
+                          </strong>{" "}
+                          <span className="text-slate-600">
+                            ({f.city}) — {f.flag_count} report{f.flag_count === 1 ? "" : "s"}
+                          </span>
+                          {f.latest_note && (
+                            <span className="text-slate-600">: {f.latest_note}</span>
+                          )}
                         </div>
                         <button
                           type="button"
                           disabled={busyId === f.resource_id}
                           onClick={() => handleVerifyOpenToday(f.resource_id, f.org_name)}
-                          className="inline-flex min-h-9 items-center rounded-lg bg-[#0b5d56] px-3 py-1.5 text-xs font-bold text-white"
+                          className="inline-flex min-h-9 items-center rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white hover:bg-[#084742] disabled:opacity-50"
                         >
-                          Verify & Clear Flag
+                          Confirm open & clear flag
                         </button>
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
               </section>
             )}
 
-            {/* Connected Sanctioned Social & Civic Feeds */}
-            <section
-              aria-labelledby="social-feeds-heading"
-              className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2
-                    id="social-feeds-heading"
-                    className="text-lg font-extrabold text-slate-950"
-                  >
-                    Connected Social & Civic Data Feeds ({socialFeeds.length})
-                  </h2>
-                  <p className="text-xs text-slate-600">
-                    Sanctioned Bluesky AT-Protocol, civic RSS, opt-in Meta Partner Pages,
-                    and community flyer intake — all routed through human verification.
-                  </p>
-                </div>
+            {/* Connected Social & Civic Feeds */}
+            <section aria-labelledby="social-feeds-heading">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2
+                  id="social-feeds-heading"
+                  className="text-sm font-semibold text-slate-900"
+                >
+                  Connected social and civic feeds ({socialFeeds.length})
+                </h2>
                 <Link
                   href="/sources"
-                  className="text-xs font-bold text-[#0b5d56] underline"
+                  className="text-xs font-medium text-[#0b5d56] hover:underline"
                 >
-                  Public Sources Page →
+                  Public sources page
                 </Link>
               </div>
 
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <ul
+                role="list"
+                className="mt-2.5 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white"
+              >
                 {socialFeeds.map((feed) => (
-                  <article
+                  <li
                     key={feed.id}
-                    className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-[#f8f7f3] p-4"
+                    className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
                   >
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-bold text-white uppercase">
-                          {feed.platform}
-                        </span>
-                        <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                          {feed.county}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <h3 className="text-sm font-semibold text-slate-950">{feed.name}</h3>
+                        <span className="text-xs text-slate-500">
+                          {formatPlatformLabel(feed.platform)}
                         </span>
                       </div>
-                      <h3 className="mt-2 text-sm font-bold text-slate-950">{feed.name}</h3>
-                      <p className="mt-1 text-xs text-slate-600">{feed.description}</p>
-                      <p className="mt-2 text-xs text-slate-600">
-                        Status:{" "}
-                        <strong className="text-slate-900">{feed.last_sync_status}</strong>
+                      <p className="mt-0.5 text-xs text-slate-600">
+                        {cleanPublicFeedDescription(feed.description)}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Status: {formatSyncStatus(feed.last_sync_status)}
                         {feed.last_synced_at
-                          ? ` · Synced ${formatDateDetroit(feed.last_synced_at)}`
+                          ? ` — last synced ${formatDetroitDate(feed.last_synced_at)}`
                           : ""}
                       </p>
                     </div>
@@ -498,79 +478,71 @@ export default function VerifyPortalPage() {
                           type="button"
                           disabled={syncingFeedId === feed.id}
                           onClick={() => handleSyncSocialFeed(feed)}
-                          className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#0b5d56] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#084742] disabled:opacity-60"
+                          className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
                         >
-                          {syncingFeedId === feed.id ? "Syncing live feed..." : "Sync Live Feed Now"}
+                          {syncingFeedId === feed.id ? "Syncing..." : "Sync feed"}
                         </button>
                       )}
-                  </article>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </section>
 
             {/* Moderation Queue */}
             <section aria-labelledby="queue-heading">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <h2 id="queue-heading" className="text-lg font-extrabold text-slate-950">
-                    {isVerifier ? "Community Flyer & Social Queue" : "Your Submitted Queue"}
+                <div className="flex items-baseline gap-2">
+                  <h2 id="queue-heading" className="text-sm font-semibold text-slate-900">
+                    {isVerifier ? "Review queue" : "Your submissions"}
                   </h2>
-                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-950">
+                  <span className="text-xs tabular-nums text-slate-500">
                     {pendingCount} pending
                   </span>
                 </div>
                 <Link
                   href="/submit"
-                  className="inline-flex min-h-10 items-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                  className="inline-flex min-h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50"
                 >
-                  + New Post
+                  New submission
                 </Link>
               </div>
 
               {submissions.length === 0 ? (
-                <p className="mt-2.5 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
-                  No submissions visible yet. Try pasting a social flyer on{" "}
-                  <Link href="/submit" className="font-bold text-[#0b5d56] underline">
-                    Post a Flyer
-                  </Link>
-                  .
+                <p className="mt-2.5 rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
+                  No submissions in the queue.
                 </p>
               ) : (
-                <div className="mt-3 space-y-3">
+                <ul
+                  role="list"
+                  className="mt-2.5 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white"
+                >
                   {submissions.map((sub) => (
-                    <article
-                      key={sub.id}
-                      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
-                    >
+                    <li key={sub.id} className="p-4">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                        <div>
+                        <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-sm font-bold text-slate-950">
+                            <h3 className="text-sm font-semibold text-slate-950">
                               {sub.org_name}
                             </h3>
-                            {sub.is_event && (
-                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-950">
-                                Pop-Up Event
-                              </span>
-                            )}
                             <span
                               className={
                                 sub.moderation_status === "approved"
-                                  ? "rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-900 uppercase"
+                                  ? "rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800"
                                   : sub.moderation_status === "rejected"
-                                    ? "rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-900 uppercase"
-                                    : "rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-950 uppercase"
+                                    ? "rounded-md bg-red-50 px-2 py-0.5 text-xs font-medium text-red-800"
+                                    : "rounded-md bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900"
                               }
                             >
-                              {sub.moderation_status}
+                              {formatModerationStatus(sub.moderation_status)}
                             </span>
                           </div>
-                          <p className="mt-1 text-xs text-slate-600">
-                            {sub.city} · {sub.county} · {sub.category}
-                            {sub.source_channel ? ` · ${sub.source_channel}` : ""}
-                            {sub.hours_summary ? ` · ${sub.hours_summary}` : ""}
-                          </p>
-                          <p className="mt-2 text-xs leading-relaxed text-slate-700">
+                          <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-500">
+                            <span>{sub.city}, {sub.county}</span>
+                            <span>{formatSourceChannel(sub.source_channel)}</span>
+                            {sub.hours_summary && <span>{sub.hours_summary}</span>}
+                            {sub.is_event && <span className="text-amber-800">Pop-up event</span>}
+                          </div>
+                          <p className="mt-1.5 text-xs leading-relaxed text-slate-700">
                             {sub.raw_text}
                           </p>
                         </div>
@@ -581,41 +553,45 @@ export default function VerifyPortalPage() {
                               type="button"
                               disabled={busyId === sub.id}
                               onClick={() => handleApproveAndPublish(sub)}
-                              className="inline-flex min-h-11 items-center rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
+                              className="inline-flex min-h-9 items-center rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white hover:bg-[#084742] disabled:opacity-50"
                             >
-                              Approve & Publish Live
+                              Approve & publish
                             </button>
                             <button
                               type="button"
                               disabled={busyId === sub.id}
                               onClick={() => handleReject(sub)}
-                              className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+                              className="inline-flex min-h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                             >
                               Reject
                             </button>
                           </div>
                         )}
                       </div>
-                    </article>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
             </section>
 
+            {/* Directory Freshness List */}
             <section aria-labelledby="freshness-heading">
-              <h2 id="freshness-heading" className="text-lg font-extrabold text-slate-950">
-                Live Directory Freshness ({resources.length})
+              <h2 id="freshness-heading" className="text-sm font-semibold text-slate-900">
+                Verified directory ({resources.length})
               </h2>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <ul
+                role="list"
+                className="mt-2.5 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white"
+              >
                 {resources.map((res) => (
-                  <article
+                  <li
                     key={res.id}
-                    className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-2 p-3.5 sm:flex-row sm:items-center"
                   >
                     <div>
-                      <h3 className="text-sm font-bold text-slate-950">{res.org_name}</h3>
-                      <p className="text-xs text-slate-600">
-                        {res.city} · Last verified: {formatDateDetroit(res.last_verified_at)}
+                      <h3 className="text-sm font-medium text-slate-950">{res.org_name}</h3>
+                      <p className="text-xs text-slate-500">
+                        {res.city} — verified {formatDetroitDate(res.last_verified_at)}
                       </p>
                     </div>
                     {isVerifier && (
@@ -623,14 +599,14 @@ export default function VerifyPortalPage() {
                         type="button"
                         disabled={busyId === res.id}
                         onClick={() => handleVerifyOpenToday(res.id, res.org_name)}
-                        className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-[#0b5d56] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#084742] disabled:opacity-60"
+                        className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
                       >
-                        Confirm Open Today
+                        Confirm open today
                       </button>
                     )}
-                  </article>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </section>
           </div>
         )}

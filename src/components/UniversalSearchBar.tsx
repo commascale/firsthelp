@@ -36,7 +36,6 @@ export function UniversalSearchBar({
 
   const hasQuery = query.trim().length > 0;
 
-  // Desktop keyboard shortcut: "/" focuses Universal Search; Escape closes results
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -158,10 +157,10 @@ export function UniversalSearchBar({
         <svg
           aria-hidden="true"
           viewBox="0 0 24 24"
-          className="pointer-events-none absolute start-3.5 h-5 w-5 text-slate-600"
+          className="pointer-events-none absolute start-3.5 h-5 w-5 text-slate-500"
           fill="none"
           stroke="currentColor"
-          strokeWidth="2.2"
+          strokeWidth="2"
         >
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" />
@@ -191,8 +190,8 @@ export function UniversalSearchBar({
             setActiveIndex(-1);
           }}
           placeholder={strings.universalSearchPlaceholder}
-          className={`min-h-12 w-full rounded-2xl border-2 border-slate-200 bg-white py-3 ps-11 text-base text-slate-900 shadow-sm transition placeholder:text-slate-500 focus:border-[#0b5d56] sm:text-sm ${
-            hasQuery ? "pe-14" : "pe-4 sm:pe-12"
+          className={`min-h-12 w-full rounded-xl border border-slate-300 bg-white py-2.5 ps-11 text-base text-slate-950 shadow-2xs transition placeholder:text-slate-400 focus:border-[#0b5d56] sm:text-sm ${
+            hasQuery ? "pe-12" : "pe-4 sm:pe-12"
           }`}
         />
 
@@ -206,23 +205,23 @@ export function UniversalSearchBar({
               resolvedInputRef.current?.focus();
             }}
             aria-label={strings.universalSearchClear}
-            className="absolute end-1.5 inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl bg-slate-100 px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-200"
+            className="absolute end-1.5 inline-flex h-9 w-9 items-center justify-center rounded-lg text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900"
           >
             ✕
           </button>
         ) : (
           <kbd
             aria-hidden="true"
-            className="pointer-events-none absolute end-3.5 hidden rounded-md border border-slate-300 bg-slate-50 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600 sm:inline-block"
+            className="pointer-events-none absolute end-3 hidden rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-xs text-slate-500 sm:inline-block"
           >
             /
           </kbd>
         )}
       </div>
 
-      {/* 1-tap quick intent suggestions */}
-      <div className="no-scrollbar mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
-        <span className="shrink-0 text-xs font-medium text-teal-100">
+      {/* Compact quick-search suggestions */}
+      <div className="no-scrollbar mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <span className="shrink-0 text-xs text-slate-500">
           {strings.quickSearchesLabel}
         </span>
         {strings.quickSearches.map((chip) => (
@@ -234,7 +233,7 @@ export function UniversalSearchBar({
               setPanelOpen(true);
               setActiveIndex(-1);
             }}
-            className="min-h-10 shrink-0 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25"
+            className="inline-flex min-h-9 shrink-0 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 sm:min-h-7"
           >
             {chip}
           </button>
@@ -246,32 +245,32 @@ export function UniversalSearchBar({
           id="universal-search-listbox"
           role="listbox"
           aria-label="Search results"
-          className="absolute inset-x-0 top-full z-40 mt-2 max-h-[65dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3 text-slate-900 shadow-xl"
+          className="absolute inset-x-0 top-full z-40 mt-1.5 max-h-[60dvh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 text-slate-900 shadow-lg"
         >
           {isSearching ? (
-            <p className="px-3 py-4 text-xs font-medium text-slate-600">
+            <p className="px-3 py-3 text-xs text-slate-500">
               {strings.universalSearchSearching}
             </p>
           ) : grouped.flat.length === 0 ? (
-            <p className="px-3 py-4 text-xs text-slate-600">
+            <p className="px-3 py-3 text-xs text-slate-600">
               {strings.universalSearchEmpty}
             </p>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {(
                 [
-                  { key: "paths", label: strings.searchGroupPaths, items: grouped.paths, badgeClass: "bg-teal-100 text-teal-900" },
-                  { key: "resources", label: strings.searchGroupServices, items: grouped.resources, badgeClass: "bg-slate-100 text-slate-800" },
-                  { key: "locations", label: strings.searchGroupLocations, items: grouped.locations, badgeClass: "bg-amber-100 text-amber-950" },
+                  { key: "paths", label: strings.searchGroupPaths, items: grouped.paths },
+                  { key: "resources", label: strings.searchGroupServices, items: grouped.resources },
+                  { key: "locations", label: strings.searchGroupLocations, items: grouped.locations },
                 ] as const
               )
                 .filter((g) => g.items.length > 0)
                 .map((group) => (
                   <div key={group.key}>
-                    <p className="px-2.5 text-xs font-bold tracking-wide text-slate-600 uppercase">
+                    <p className="px-2.5 py-1 text-xs font-medium text-slate-500">
                       {group.label}
                     </p>
-                    <div className="mt-1.5 space-y-1">
+                    <div className="space-y-0.5">
                       {group.items.map((hit) => {
                         const flatIdx = grouped.flat.indexOf(hit);
                         const isSelected = flatIdx === clampedActiveIndex;
@@ -287,21 +286,19 @@ export function UniversalSearchBar({
                               setPanelOpen(false);
                               setActiveIndex(-1);
                             }}
-                            className={`flex min-h-11 w-full items-start justify-between gap-3 rounded-xl px-3 py-2 text-start transition ${
-                              isSelected ? "bg-teal-100/80" : "hover:bg-teal-50"
+                            className={`flex min-h-11 w-full items-start justify-between gap-3 rounded-lg px-2.5 py-2 text-start transition ${
+                              isSelected ? "bg-teal-50" : "hover:bg-slate-50"
                             }`}
                           >
                             <span className="min-w-0">
-                              <span className="block text-sm font-bold text-slate-900">
+                              <span className="block text-sm font-medium text-slate-950">
                                 {hit.title}
                               </span>
-                              <span className="block text-xs text-slate-600 line-clamp-1">
+                              <span className="block text-xs text-slate-500 line-clamp-1">
                                 {hit.subtitle}
                               </span>
                             </span>
-                            <span
-                              className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${group.badgeClass}`}
-                            >
+                            <span className="shrink-0 text-xs text-slate-500">
                               {hit.match_hint}
                             </span>
                           </button>

@@ -1,0 +1,96 @@
+import type { LangCode } from "./config";
+import type { SocialFeedSourceRow, SourceChannel } from "./backend";
+
+export function formatDetroitDate(iso: string, lang: LangCode = "en"): string {
+  try {
+    return new Intl.DateTimeFormat(lang, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "America/Detroit",
+    }).format(new Date(iso));
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
+
+export function formatPlatformLabel(platform: SocialFeedSourceRow["platform"]): string {
+  switch (platform) {
+    case "bluesky":
+      return "Bluesky";
+    case "rss":
+      return "Official RSS";
+    case "ical":
+      return "Public Calendar";
+    case "meta_graph":
+      return "Partner Social Pages";
+    case "newsletter":
+      return "Email Newsletter";
+    case "community_social":
+      return "Community Flyers";
+    default:
+      return platform;
+  }
+}
+
+export function formatSourceChannel(channel?: SourceChannel): string {
+  switch (channel) {
+    case "instagram_caption":
+      return "Instagram";
+    case "facebook_post":
+      return "Facebook";
+    case "whatsapp_flyer":
+      return "WhatsApp";
+    case "bluesky_feed":
+      return "Bluesky";
+    case "rss_ical_feed":
+      return "Civic feed";
+    case "meta_partner_api":
+      return "Partner page";
+    case "newsletter_email":
+      return "Newsletter";
+    case "manual_form":
+      return "Direct update";
+    default:
+      return "Community post";
+  }
+}
+
+export function formatSyncStatus(status: string): string {
+  switch (status) {
+    case "ready":
+      return "Ready";
+    case "active":
+      return "Active";
+    case "awaiting_partner_token":
+      return "Partner setup pending";
+    default:
+      return status.replace(/_/g, " ");
+  }
+}
+
+export function formatModerationStatus(
+  status: "pending" | "approved" | "rejected"
+): string {
+  switch (status) {
+    case "approved":
+      return "Published";
+    case "rejected":
+      return "Not approved";
+    case "pending":
+    default:
+      return "Pending review";
+  }
+}
+
+/**
+ * Strips internal env var / implementation hints from public feed descriptions
+ * without mutating database records.
+ */
+export function cleanPublicFeedDescription(description: string): string {
+  return description
+    .replace(/\s*\(set\s+[A-Z0-9_]+\s+secret\)/gi, "")
+    .replace(/\s*\(no scraping,\s*zero API key\)/gi, "")
+    .replace(/\s*->\s*/g, " to ")
+    .trim();
+}

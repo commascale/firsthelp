@@ -107,12 +107,11 @@ export function PrintableGuideClient({
 
   return (
     <div dir={langMeta.dir} className="min-h-screen bg-white text-slate-950">
-      {/* Screen-only toolbar — non-sticky on mobile so 320px viewports stay readable */}
       <div className="no-print border-b border-slate-200 bg-white md:sticky md:top-0 md:z-30">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6">
           <Link
             href="/"
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-900 hover:bg-slate-50"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-medium text-slate-900 hover:bg-slate-50 sm:min-h-9"
           >
             <svg
               aria-hidden="true"
@@ -129,7 +128,7 @@ export function PrintableGuideClient({
             <span>{APP_CONFIG.name}</span>
           </Link>
 
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+          <div className="no-scrollbar flex items-center gap-1 overflow-x-auto">
             {LANGUAGES.map((opt) => (
               <button
                 key={opt.code}
@@ -139,8 +138,8 @@ export function PrintableGuideClient({
                 onClick={() => setLang(opt.code)}
                 className={
                   opt.code === lang
-                    ? "min-h-10 shrink-0 rounded-full bg-[#0b5d56] px-3 py-1.5 text-xs font-bold text-white"
-                    : "min-h-10 shrink-0 rounded-full border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                    ? "inline-flex min-h-9 shrink-0 items-center rounded-lg bg-[#0b5d56] px-2.5 text-xs font-medium text-white sm:min-h-8"
+                    : "inline-flex min-h-9 shrink-0 items-center rounded-lg px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 sm:min-h-8"
                 }
               >
                 {opt.nativeName}
@@ -156,7 +155,7 @@ export function PrintableGuideClient({
               id="guide-county-filter"
               value={countyFilter}
               onChange={(e) => setCountyFilter(e.target.value)}
-              className="min-h-11 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-base font-semibold text-slate-900 sm:text-xs"
+              className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-900 sm:min-h-9"
             >
               <option value="all">{strings.allCounties}</option>
               {APP_CONFIG.counties.map((c) => (
@@ -169,7 +168,7 @@ export function PrintableGuideClient({
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex min-h-11 items-center rounded-xl bg-[#0b5d56] px-4 py-2 text-xs font-bold text-white hover:bg-[#084742]"
+              className="inline-flex min-h-10 items-center rounded-lg bg-[#0b5d56] px-4 text-xs font-medium text-white hover:bg-[#084742] sm:min-h-9"
             >
               {strings.printChecklist} / PDF
             </button>
@@ -177,40 +176,37 @@ export function PrintableGuideClient({
         </div>
       </div>
 
-      {/* Printable Packet Body */}
       <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
-        <header className="border-b-2 border-slate-900 pb-4">
+        <header className="border-b border-slate-900 pb-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h1 className="text-2xl font-extrabold text-slate-950">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
               {APP_CONFIG.name} — {APP_CONFIG.regionLabel}
             </h1>
-            <span className="text-xs font-semibold text-slate-600">
-              {strings.tagline} ({totalShown})
+            <span className="text-xs font-medium tabular-nums text-slate-600">
+              {totalShown} {strings.verifiedLabel}
             </span>
           </div>
-          <p className="mt-1 text-xs text-slate-700">{strings.heroSubtitle}</p>
+          <p className="mt-1 text-xs text-slate-600">{strings.heroSubtitle}</p>
         </header>
 
-        {/* 24/7 Emergency Box */}
-        <section className="mt-4 rounded-xl border-2 border-red-700 bg-red-50/70 p-3.5">
-          <h2 className="text-sm font-extrabold text-red-900">
+        <section className="mt-4 rounded-lg border border-red-300 bg-red-50/50 p-3.5">
+          <h2 className="text-sm font-semibold text-red-900">
             {strings.crisisUrgentHeading}
           </h2>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             {strings.crisisContacts.map((c) => (
               <div key={c.id} className="text-xs">
-                <strong className="text-red-950">
+                <strong className="font-semibold text-red-950">
                   <bdi dir="ltr">{c.label}</bdi>
                 </strong>{" "}
-                — <span className="text-slate-800">{c.desc}</span>
+                — <span className="text-slate-700">{c.desc}</span>
               </div>
             ))}
           </div>
         </section>
 
-        {/* 4 Starter Path Checklists */}
         <section className="mt-5">
-          <h2 className="text-base font-extrabold text-slate-950">
+          <h2 className="text-sm font-semibold text-slate-950">
             {strings.starterPathsTitle}
           </h2>
           <div className="mt-2.5 grid gap-3 sm:grid-cols-2">
@@ -219,12 +215,12 @@ export function PrintableGuideClient({
               return (
                 <article
                   key={sp.id}
-                  className="rounded-xl border border-slate-300 p-3"
+                  className="rounded-lg border border-slate-200 p-3"
                 >
-                  <h3 className="text-sm font-bold text-slate-950">
+                  <h3 className="text-sm font-semibold text-slate-950">
                     {pt?.title ?? sp.slug}
                   </h3>
-                  <ol className="mt-1.5 list-decimal space-y-1 ps-4 text-xs text-slate-800">
+                  <ol className="mt-1.5 list-decimal space-y-1 ps-4 text-xs text-slate-700">
                     {(pt?.steps_json ?? []).map((step, i) => (
                       <li key={i}>{step}</li>
                     ))}
@@ -235,15 +231,14 @@ export function PrintableGuideClient({
           </div>
         </section>
 
-        {/* ALL Verified Contacts by County (zero silent truncation!) */}
         <section className="mt-6 space-y-5">
-          <h2 className="text-base font-extrabold text-slate-950">
+          <h2 className="text-sm font-semibold text-slate-950">
             {strings.directoryTitle} ({totalShown})
           </h2>
           {countiesToShow.map(({ county, items }) => (
             <div key={county}>
-              <h3 className="border-b border-slate-300 pb-1 text-sm font-extrabold text-[#0b5d56]">
-                {county} ({items.length})
+              <h3 className="border-b border-slate-300 pb-1 text-sm font-semibold text-[#0b5d56]">
+                {county} County ({items.length})
               </h3>
               <ul className="mt-2 divide-y divide-slate-200" role="list">
                 {items.map((item) => {
@@ -252,10 +247,10 @@ export function PrintableGuideClient({
                   return (
                     <li key={item.id} className="py-2 text-xs">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <strong className="text-slate-950">
+                        <strong className="font-semibold text-slate-950">
                           {tr?.title ?? item.org_name}
                         </strong>
-                        <span className="break-all font-mono font-bold text-slate-900">
+                        <span className="break-all font-mono font-medium text-slate-900">
                           <bdi dir="ltr">{item.phone ?? safeSrc}</bdi>
                         </span>
                       </div>
@@ -264,10 +259,16 @@ export function PrintableGuideClient({
                           strings.confidentialNote
                         ) : (
                           <bdi dir="ltr">{item.address}</bdi>
-                        )}{" "}
-                        · {item.hours_summary}
-                        {item.no_id_required ? ` · [${strings.noIdBadge}]` : ""}
+                        )}
                       </p>
+                      <div className="mt-0.5 flex flex-wrap gap-3 text-slate-600">
+                        <span>{item.hours_summary}</span>
+                        {item.no_id_required && (
+                          <span className="font-medium text-slate-800">
+                            {strings.noIdBadge}
+                          </span>
+                        )}
+                      </div>
                     </li>
                   );
                 })}

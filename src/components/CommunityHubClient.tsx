@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   useCallback,
   useDeferredValue,
@@ -32,6 +33,7 @@ import {
   resourceMatchesQuery,
   writeCachedBundle,
 } from "@/lib/hubData";
+import { formatDetroitDate } from "@/lib/formatters";
 import { mapsDirectionUrl, safeExternalUrl, safeTelHref } from "@/lib/urlSafety";
 import { AppShell } from "./AppShell";
 import { CrisisBanner } from "./CrisisBanner";
@@ -40,7 +42,7 @@ import { UniversalSearchBar } from "./UniversalSearchBar";
 const MetroDetroitMap = dynamic(() => import("./MetroDetroitMap"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[58dvh] min-h-[360px] items-center justify-center rounded-2xl border border-slate-200 bg-white text-sm text-slate-600">
+    <div className="flex h-[58dvh] min-h-[360px] items-center justify-center rounded-xl border border-slate-200 bg-white text-sm text-slate-600">
       Loading Metro Detroit map...
     </div>
   ),
@@ -55,48 +57,42 @@ const CATEGORY_ORDER: CategoryCode[] = [
   "legal",
 ];
 
-const CATEGORY_ACCENT: Record<CategoryCode, string> = {
-  newcomer: "border-s-teal-600",
-  food: "border-s-emerald-600",
-  addiction: "border-s-rose-600",
-  housing: "border-s-amber-600",
-  health: "border-s-sky-600",
-  legal: "border-s-indigo-600",
-};
-
 const INITIAL_VISIBLE_CARDS = 16;
 
-function formatVerifiedDate(iso: string, lang: LangCode): string {
-  try {
-    return new Intl.DateTimeFormat(lang, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      timeZone: "America/Detroit",
-    }).format(new Date(iso));
-  } catch {
-    return iso.slice(0, 10);
-  }
-}
+const VALID_LANGS = new Set<string>(LANGUAGES.map((l) => l.code));
+const VALID_CATS = new Set<string>(CATEGORY_ORDER);
+const VALID_COUNTIES = new Set<string>(APP_CONFIG.counties);
 
 interface CommunityHubClientProps {
   initialBundle?: HubBundle | null;
 }
 
 export function CommunityHubClient({ initialBundle = null }: CommunityHubClientProps) {
+  const searchParams = useSearchParams();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const timersRef = useRef<number[]>([]);
 
-  const [lang, setLang] = useState<LangCode>("en");
-  const [viewMode, setViewMode] = useState<"list" | "map">("list");
-  const [selectedCategory, setSelectedCategory] = useState<CategoryCode | "all">("all");
-  const [selectedCounty, setSelectedCounty] = useState<string>("all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [lang, setLang] = useState<LangCode>(() => {
+    const v = searchParams.get("lang");
+    return v && VALID_LANGS.has(v) ? (v as LangCode) : "en";
+  });
+  const [viewMode, setViewMode] = useState<"list" | "map">(() =>
+    searchParams.get("view") === "map" ? "map" : "list"
+  );
+  const [selectedCategory, setSelectedCategory] = useState<CategoryCode | "all">(() => {
+    const v = searchParams.get("cat");
+    return v && VALID_CATS.has(v) ? (v as CategoryCode) : "all";
+  });
+  const [selectedCounty, setSelectedCounty] = useState<string>(() => {
+    const v = searchParams.get("county");
+    return v && VALID_COUNTIES.has(v) ? v : "all";
+  });
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get("q") ?? "");
   const deferredQuery = useDeferredValue(searchQuery);
-  const [onlyNoId, setOnlyNoId] = useState(false);
-  const [onlyWalkIn, setOnlyWalkIn] = useState(false);
-  const [onlyFree, setOnlyFree] = useState(false);
-  const [onlyEvents, setOnlyEvents] = useState(false);
+  const [onlyNoId, setOnlyNoId] = useState(() => searchParams.get("noId") === "1");
+  const [onlyWalkIn, setOnlyWalkIn] = useState(() => searchParams.get("walkIn") === "1");
+  const [onlyFree, setOnlyFree] = useState(() => searchParams.get("free") === "1");
+  const [onlyEvents, setOnlyEvents] = useState(() => searchParams.get("events") === "1");
   const [showAllCards, setShowAllCards] = useState(false);
 
   const [bundle, setBundle] = useState<HubBundle | null>(initialBundle);
@@ -116,6 +112,33 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
   );
   const strings = UI_STRINGS[lang];
 
+  // Persist active filters, search, view, and language to URL without polluting browser history
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (lang !== "en") params.set("lang", lang);
+    if (selectedCategory !== "all") params.set("cat", selectedCategory);
+    if (selectedCounty !== "all") params.set("county", selectedCounty);
+    if (searchQuery.trim()) params.set("q", searchQuery.trim());
+    if (viewMode === "map") params.set("view", "map");
+    if (onlyNoId) params.set("noId", "1");
+    if (onlyWalkIn) params.set("walkIn", "1");
+    if (onlyFree) params.set("free", "1");
+    if (onlyEvents) params.set("events", "1");
+    const qs = params.toString();
+    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    window.history.replaceState(null, "", nextUrl);
+  }, [
+    lang,
+    selectedCategory,
+    selectedCounty,
+    searchQuery,
+    viewMode,
+    onlyNoId,
+    onlyWalkIn,
+    onlyFree,
+    onlyEvents,
+  ]);
+
   // Sync <html lang dir> for RTL Arabic and restore LTR cleanly when leaving this route
   useEffect(() => {
     document.documentElement.lang = currentLangMeta.code;
@@ -126,7 +149,6 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     };
   }, [currentLangMeta]);
 
-  // Clear pending timers cleanly on unmount
   useEffect(() => {
     const timers = timersRef.current;
     return () => {
@@ -134,7 +156,6 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     };
   }, []);
 
-  // Load bundle ONLY when not already pre-rendered by SSR (eliminates double-fetch & stale overwrites!)
   useEffect(() => {
     if (initialBundle) return;
     let cancelled = false;
@@ -166,7 +187,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
           setLoadError(
             err instanceof Error
               ? err.message
-              : "Could not reach the Amplify Serverless PostgreSQL backend."
+              : "Could not load the directory right now. Please refresh."
           );
         }
       } finally {
@@ -180,7 +201,6 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     };
   }, [initialBundle]);
 
-  // Precompute multilingual search index ONCE per bundle (0ms keystroke search!)
   const searchIndex = useMemo(
     () => (bundle ? buildHubSearchIndex(bundle) : null),
     [bundle]
@@ -211,6 +231,13 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     return map;
   }, [bundle, lang]);
 
+  const activeStarterPath = useMemo(() => {
+    if (!activePathSlug) return null;
+    const found = starterPaths.find((p) => p.slug === activePathSlug);
+    if (!found) return null;
+    return { path: found, tr: pathTranslations[found.id] };
+  }, [activePathSlug, starterPaths, pathTranslations]);
+
   const isCrisisElevated = useMemo(() => {
     return (
       selectedCategory === "addiction" ||
@@ -228,7 +255,6 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     onlyEvents ||
     searchQuery.trim().length > 0;
 
-  // Uses the exact same unified search index as UniversalSearchBar (zero dropdown/grid mismatch!)
   const filteredResources = useMemo(() => {
     const q = deferredQuery.trim();
     return resources.filter((item) => {
@@ -411,46 +437,24 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
         {liveStatus}
       </div>
 
-      {/* Hero + Universal Search Spotlight */}
-      <section className="rounded-3xl bg-gradient-to-br from-[#0b5d56] via-[#0d4d4b] to-slate-950 p-5 text-white shadow-md sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-semibold text-emerald-100">
-              {strings.anonymousBadge}
-            </span>
-            <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white">
-              {resources.length > 0 ? `${resources.length} ${strings.verifiedLabel} · ` : ""}
-              {strings.freeBadge}
-            </span>
+      {/* Focused Search Header (No decorative gradient box or marketing pills) */}
+      <section className="pb-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="max-w-2xl">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
+              {strings.heroTitle}
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">{strings.heroSubtitle}</p>
           </div>
           <Link
             href={`/guide?lang=${lang}`}
-            className="no-print inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25"
+            className="no-print hidden min-h-9 shrink-0 items-center rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-medium text-slate-800 transition hover:bg-slate-50 sm:inline-flex"
           >
-            <span>{strings.printChecklist}</span>
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              className="h-3.5 w-3.5 rtl:rotate-180"
-              fill="currentColor"
-            >
-              <path
-                fillRule="evenodd"
-                d="M3 10a.75.75 0 0 1 .75-.75h10.638L10.23 5.29a.75.75 0 1 1 1.04-1.08l5.5 5.25a.75.75 0 0 1 0 1.08l-5.5 5.25a.75.75 0 1 1-1.04-1.08l4.158-3.96H3.75A.75.75 0 0 1 3 10Z"
-                clipRule="evenodd"
-              />
-            </svg>
+            {strings.printChecklist}
           </Link>
         </div>
 
-        <h1 className="mt-3.5 max-w-3xl text-[clamp(1.45rem,1.05rem+2vw,2.25rem)] font-extrabold leading-tight tracking-tight">
-          {strings.heroTitle}
-        </h1>
-        <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-teal-50/90 sm:text-base">
-          {strings.heroSubtitle}
-        </p>
-
-        <div className="no-print mt-5">
+        <div className="no-print mt-4">
           <UniversalSearchBar
             lang={lang}
             strings={strings}
@@ -466,100 +470,115 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
         </div>
       </section>
 
-      {/* Guided Starter Paths */}
-      <section className="mt-7" aria-labelledby="starter-paths-heading">
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <h2
-              id="starter-paths-heading"
-              className="text-lg font-extrabold text-slate-950 sm:text-xl"
-            >
-              {strings.starterPathsTitle}
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-600 sm:text-sm">
-              {strings.starterPathsSubtitle}
-            </p>
-          </div>
-          <Link
-            href={`/guide?lang=${lang}`}
-            className="no-print inline-flex min-h-11 shrink-0 items-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-2xs transition hover:bg-slate-50"
+      {/* Compact Situation Strip (Full-area clickable cards, reveals 3-step checklist on selection) */}
+      <section className="border-t border-slate-200/80 pt-4" aria-labelledby="starter-paths-heading">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2
+            id="starter-paths-heading"
+            className="text-sm font-semibold text-slate-900"
           >
-            {strings.printChecklist}
-          </Link>
+            {strings.starterPathsTitle}
+          </h2>
+          {activeStarterPath && (
+            <button
+              type="button"
+              onClick={() => {
+                setActivePathSlug(null);
+                setSelectedCategory("all");
+              }}
+              className="text-xs font-medium text-[#0b5d56] hover:underline"
+            >
+              {strings.clearFilters}
+            </button>
+          )}
         </div>
 
-        <div className="no-scrollbar -mx-4 mt-3.5 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
+        <div className="no-scrollbar -mx-4 mt-2.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
           {starterPaths.map((path) => {
             const ptr = pathTranslations[path.id];
             const isSelected = activePathSlug === path.slug;
             return (
-              <article
+              <button
                 key={path.id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => {
+                  const nextSlug = isSelected ? null : path.slug;
+                  setActivePathSlug(nextSlug);
+                  setSelectedCategory(nextSlug ? path.category : "all");
+                }}
                 className={
                   isSelected
-                    ? "flex w-[84vw] max-w-xs shrink-0 snap-start flex-col justify-between rounded-2xl border-2 border-[#0b5d56] bg-teal-50/70 p-4 shadow-xs lg:w-auto lg:max-w-none"
-                    : "flex w-[84vw] max-w-xs shrink-0 snap-start flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-teal-400 lg:w-auto lg:max-w-none"
+                    ? "flex w-[76vw] max-w-xs shrink-0 snap-start flex-col justify-between rounded-xl border border-[#0b5d56] bg-teal-50/70 p-3.5 text-start transition lg:w-auto lg:max-w-none"
+                    : "flex w-[76vw] max-w-xs shrink-0 snap-start flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 text-start transition hover:border-slate-300 hover:bg-slate-50/60 lg:w-auto lg:max-w-none"
                 }
               >
-                <div>
-                  <span className="inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                    {strings.categories[path.category]}
-                  </span>
-                  <h3 className="mt-2 text-base font-bold text-slate-950">
+                <div className="flex w-full items-start justify-between gap-2">
+                  <span className="text-sm font-semibold text-slate-950">
                     {ptr?.title ?? path.slug}
-                  </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                    {ptr?.subtitle ?? ""}
-                  </p>
-                  {ptr?.steps_json && ptr.steps_json.length > 0 && (
-                    <ol className="mt-3 list-decimal space-y-1.5 ps-4 text-xs leading-relaxed text-slate-800">
-                      {ptr.steps_json.map((step, i) => (
-                        <li key={i}>{step}</li>
-                      ))}
-                    </ol>
-                  )}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`mt-0.5 text-xs ${
+                      isSelected ? "text-[#0b5d56]" : "text-slate-400"
+                    }`}
+                  >
+                    {isSelected ? "▾" : "→"}
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextSlug = isSelected ? null : path.slug;
-                    setActivePathSlug(nextSlug);
-                    setSelectedCategory(nextSlug ? path.category : "all");
-                    document
-                      .getElementById("directory-heading")
-                      ?.scrollIntoView({ behavior: "auto", block: "start" });
-                  }}
-                  className="no-print mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#0b5d56] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#084742]"
-                >
-                  {strings.categories[path.category]}
-                </button>
-              </article>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600 line-clamp-2">
+                  {ptr?.subtitle ?? ""}
+                </p>
+              </button>
             );
           })}
         </div>
+
+        {/* Expanded 3-step checklist only for the active situation */}
+        {activeStarterPath?.tr?.steps_json && activeStarterPath.tr.steps_json.length > 0 && (
+          <div className="mt-3 rounded-xl border border-teal-200 bg-white p-4">
+            <p className="text-sm font-semibold text-slate-950">
+              {activeStarterPath.tr.title}
+            </p>
+            <ol className="mt-2 grid gap-2 text-xs leading-relaxed text-slate-700 sm:grid-cols-3">
+              {activeStarterPath.tr.steps_json.map((step, i) => (
+                <li key={i} className="flex gap-2">
+                  <span className="font-semibold text-[#0b5d56]">{i + 1}.</span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
       </section>
 
-      {/* Directory Header + List | Map Toggle */}
-      <section className="mt-8" aria-labelledby="directory-heading">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
+      {/* Verified Directory + Inline Border-Minimal Filters */}
+      <section className="mt-6 border-t border-slate-200/80 pt-5" aria-labelledby="directory-heading">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-baseline gap-2">
             <h2
               id="directory-heading"
-              className="text-lg font-extrabold text-slate-950 sm:text-xl"
+              className="text-lg font-semibold tracking-tight text-slate-950"
             >
               {strings.directoryTitle}
             </h2>
-            <span className="rounded-full bg-slate-200/80 px-2.5 py-0.5 text-xs font-bold text-slate-800">
+            <span className="text-sm tabular-nums text-slate-500">
               {filteredResources.length}
             </span>
           </div>
 
           <div className="no-print flex items-center gap-2">
+            <Link
+              href={`/guide?lang=${lang}`}
+              className="inline-flex min-h-9 items-center px-2 text-xs font-medium text-slate-600 hover:text-[#0b5d56] hover:underline sm:hidden"
+            >
+              {strings.printChecklist}
+            </Link>
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="min-h-10 rounded-lg px-2.5 text-xs font-semibold text-[#0b5d56] underline underline-offset-2"
+                className="inline-flex min-h-9 items-center px-2 text-xs font-medium text-[#0b5d56] hover:underline"
               >
                 {strings.clearFilters}
               </button>
@@ -568,7 +587,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
             <div
               role="group"
               aria-label="Directory view mode"
-              className="inline-flex rounded-xl border border-slate-300 bg-white p-0.5"
+              className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5"
             >
               <button
                 type="button"
@@ -576,8 +595,8 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                 onClick={() => setViewMode("list")}
                 className={
                   viewMode === "list"
-                    ? "min-h-10 rounded-lg bg-slate-950 px-3.5 py-1.5 text-xs font-bold text-white"
-                    : "min-h-10 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    ? "min-h-9 rounded-md bg-slate-900 px-3 text-xs font-medium text-white sm:min-h-8"
+                    : "min-h-9 rounded-md px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 sm:min-h-8"
                 }
               >
                 {strings.listView}
@@ -588,8 +607,8 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                 onClick={() => setViewMode("map")}
                 className={
                   viewMode === "map"
-                    ? "min-h-10 rounded-lg bg-[#0b5d56] px-3.5 py-1.5 text-xs font-bold text-white"
-                    : "min-h-10 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    ? "min-h-9 rounded-md bg-slate-900 px-3 text-xs font-medium text-white sm:min-h-8"
+                    : "min-h-9 rounded-md px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 sm:min-h-8"
                 }
               >
                 {strings.mapView}
@@ -598,9 +617,9 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
           </div>
         </div>
 
-        {/* Mobile-friendly Filter Rail */}
-        <div className="no-print mt-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4">
-          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+        {/* Clean Unboxed Filter Controls (Consistent heights, radii, and typography) */}
+        <div className="no-print mt-3 space-y-2.5">
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
             <button
               type="button"
               aria-pressed={selectedCategory === "all"}
@@ -610,8 +629,8 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
               }}
               className={
                 selectedCategory === "all"
-                  ? "min-h-11 shrink-0 rounded-full bg-slate-950 px-4 py-2 text-xs font-bold text-white"
-                  : "min-h-11 shrink-0 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                  ? "inline-flex min-h-10 shrink-0 items-center rounded-lg bg-slate-900 px-3 text-xs font-medium text-white sm:min-h-8"
+                  : "inline-flex min-h-10 shrink-0 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:min-h-8"
               }
             >
               {strings.allCategories}
@@ -629,8 +648,8 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                   }}
                   className={
                     active
-                      ? "min-h-11 shrink-0 rounded-full bg-[#0b5d56] px-4 py-2 text-xs font-bold text-white"
-                      : "min-h-11 shrink-0 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                      ? "inline-flex min-h-10 shrink-0 items-center rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white sm:min-h-8"
+                      : "inline-flex min-h-10 shrink-0 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:min-h-8"
                   }
                 >
                   {strings.categories[cat]}
@@ -639,7 +658,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
             })}
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+          <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="county-filter" className="sr-only">
               {strings.allCounties}
             </label>
@@ -647,7 +666,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
               id="county-filter"
               value={selectedCounty}
               onChange={(e) => setSelectedCounty(e.target.value)}
-              className="min-h-11 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-base font-semibold text-slate-900 sm:text-xs"
+              className="min-h-10 rounded-lg border border-slate-300 bg-white py-1 ps-3 pe-7 text-xs font-medium text-slate-800 sm:min-h-8"
             >
               <option value="all">{strings.allCounties}</option>
               {APP_CONFIG.counties.map((county) => (
@@ -663,8 +682,8 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
               onClick={() => setOnlyNoId((prev) => !prev)}
               className={
                 onlyNoId
-                  ? "min-h-11 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white"
-                  : "min-h-11 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                  ? "inline-flex min-h-10 items-center rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white sm:min-h-8"
+                  : "inline-flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:min-h-8"
               }
             >
               {strings.filterNoId}
@@ -676,8 +695,8 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
               onClick={() => setOnlyWalkIn((prev) => !prev)}
               className={
                 onlyWalkIn
-                  ? "min-h-11 rounded-xl bg-sky-700 px-3.5 py-2 text-xs font-bold text-white"
-                  : "min-h-11 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                  ? "inline-flex min-h-10 items-center rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white sm:min-h-8"
+                  : "inline-flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:min-h-8"
               }
             >
               {strings.filterWalkIn}
@@ -689,8 +708,8 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
               onClick={() => setOnlyFree((prev) => !prev)}
               className={
                 onlyFree
-                  ? "min-h-11 rounded-xl bg-[#0b5d56] px-3.5 py-2 text-xs font-bold text-white"
-                  : "min-h-11 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                  ? "inline-flex min-h-10 items-center rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white sm:min-h-8"
+                  : "inline-flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:min-h-8"
               }
             >
               {strings.filterFree}
@@ -702,8 +721,8 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
               onClick={() => setOnlyEvents((prev) => !prev)}
               className={
                 onlyEvents
-                  ? "min-h-11 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white"
-                  : "min-h-11 rounded-xl border border-amber-300 bg-amber-50/70 px-3.5 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-100"
+                  ? "inline-flex min-h-10 items-center rounded-lg bg-amber-700 px-3 text-xs font-medium text-white sm:min-h-8"
+                  : "inline-flex min-h-10 items-center rounded-lg border border-amber-300 bg-amber-50/70 px-3 text-xs font-medium text-amber-900 hover:bg-amber-100/70 sm:min-h-8"
               }
             >
               {strings.filterEvents}
@@ -711,44 +730,41 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
           </div>
         </div>
 
-        {/* Loading / Error / Map / List */}
+        {/* Loading / Error / Map / Directory List */}
         {loading ? (
-          <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <div className="mt-4 grid gap-3.5 md:grid-cols-2">
             {[1, 2, 3, 4].map((skeleton) => (
               <div
                 key={skeleton}
-                className="h-52 motion-safe:animate-pulse rounded-2xl border border-slate-200 bg-white p-5"
+                className="h-52 motion-safe:animate-pulse rounded-xl border border-slate-200 bg-white p-5"
               >
-                <div className="h-4 w-1/3 rounded bg-slate-200" />
+                <div className="h-3.5 w-1/3 rounded bg-slate-200" />
                 <div className="mt-3 h-5 w-3/4 rounded bg-slate-200" />
-                <div className="mt-3 h-12 w-full rounded bg-slate-100" />
+                <div className="mt-3 h-10 w-full rounded bg-slate-100" />
               </div>
             ))}
-            <p className="md:col-span-2 text-center text-xs font-medium text-slate-600">
-              {strings.loadingDb}
-            </p>
           </div>
         ) : loadError ? (
           <div
             role="alert"
-            className="mt-5 rounded-2xl border border-red-300 bg-red-50 p-5 text-sm text-red-900"
+            className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900"
           >
-            <p className="font-bold">Connection Notice</p>
+            <p className="font-semibold">Unable to load directory</p>
             <p className="mt-1">{loadError}</p>
           </div>
         ) : filteredResources.length === 0 ? (
-          <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-8 text-center">
+          <div className="mt-4 rounded-xl border border-slate-200 bg-white p-8 text-center">
             <p className="text-sm text-slate-700">{strings.emptyState}</p>
             <button
               type="button"
               onClick={resetAllFilters}
-              className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-[#0b5d56] px-4 py-2 text-xs font-bold text-white"
+              className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-[#0b5d56] px-4 text-xs font-medium text-white"
             >
               {strings.clearFilters}
             </button>
           </div>
         ) : viewMode === "map" ? (
-          <div className="mt-5">
+          <div className="mt-4">
             <MetroDetroitMap
               resources={filteredResources}
               translations={translations}
@@ -761,13 +777,12 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
           </div>
         ) : (
           <>
-            <div className="mt-5 grid gap-4 md:grid-cols-2">
+            <div className="mt-4 grid gap-3.5 md:grid-cols-2">
               {visibleResources.map((item) => {
                 const tr = translations[item.id];
                 const isFlagged = Boolean(flaggedIds[item.id]);
                 const isHighlighted = highlightedResourceId === item.id;
                 const isExpanded = Boolean(expandedCards[item.id]);
-                const accentClass = CATEGORY_ACCENT[item.category] ?? "border-s-teal-600";
                 const safeSrcUrl = safeExternalUrl(item.source_url);
                 const telHref = safeTelHref(item.phone);
                 const isConfidential = Boolean(item.is_confidential_location);
@@ -777,68 +792,67 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                     key={item.id}
                     id={`resource-card-${item.id}`}
                     tabIndex={-1}
-                    className={`flex flex-col justify-between rounded-2xl border border-slate-200 border-s-4 ${accentClass} bg-white p-4 shadow-xs transition sm:p-5 ${
+                    className={`flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 transition sm:p-5 ${
                       isHighlighted ? "ring-2 ring-[#0b5d56] ring-offset-2" : ""
                     }`}
                   >
                     <div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {item.is_event && (
-                          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-950 ring-1 ring-amber-300">
-                            {strings.popUpBadge}
-                          </span>
-                        )}
-                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-800">
-                          {item.city} · {item.county}
+                      {/* Calm metadata header: plain location text + exception badge only for Pop-Up Events */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-slate-500">
+                          {item.city}, {item.county} County
                         </span>
-                        {item.no_id_required && (
-                          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-950">
-                            {strings.noIdBadge}
-                          </span>
-                        )}
-                        {item.walk_in && (
-                          <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-950">
-                            {strings.walkInBadge}
-                          </span>
-                        )}
-                        {item.is_free && (
-                          <span className="rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-semibold text-teal-950">
-                            {strings.freeResourceBadge}
-                          </span>
-                        )}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {item.is_event && (
+                            <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                              {strings.popUpBadge}
+                            </span>
+                          )}
+                          {item.no_id_required && (
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                              {strings.noIdBadge}
+                            </span>
+                          )}
+                          {item.walk_in && (
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                              {strings.walkInBadge}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      <h3 className="mt-2.5 text-base font-extrabold leading-snug text-slate-950 sm:text-lg">
+                      <h3 className="mt-2 text-base font-semibold leading-snug text-slate-950">
                         {tr?.title ?? item.org_name}
                       </h3>
-                      <p className="mt-0.5 text-xs font-medium text-slate-600">
-                        {item.org_name}
-                      </p>
+                      {tr?.title && tr.title !== item.org_name && (
+                        <p className="mt-0.5 text-xs text-slate-500">{item.org_name}</p>
+                      )}
 
                       <p className="mt-2 text-sm leading-relaxed text-slate-700">
                         {tr?.plain_summary ?? item.hours_summary}
                       </p>
 
-                      <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-800">
-                        <p>
-                          <strong className="font-semibold text-slate-950">
-                            {strings.hoursLabel}:
-                          </strong>{" "}
-                          {item.hours_summary}
-                        </p>
-                        <p className="mt-1 text-slate-700">
+                      {/* Clean unboxed hours & address (no nested card!) */}
+                      <dl className="mt-3 space-y-1 border-t border-slate-100 pt-2.5 text-xs text-slate-700">
+                        <div>
+                          <dt className="inline font-medium text-slate-900">
+                            {strings.hoursLabel}:{" "}
+                          </dt>
+                          <dd className="inline">{item.hours_summary}</dd>
+                        </div>
+                        <div className="text-slate-600">
                           {isConfidential ? (
                             strings.confidentialNote
                           ) : (
                             <bdi dir="ltr">{item.address}</bdi>
                           )}
-                        </p>
-                      </div>
+                        </div>
+                      </dl>
 
-                      {/* Print-only contact + steps block so printing `/` never loses phone numbers */}
+                      {/* Print-only contact & steps */}
                       <div className="mt-2 hidden text-xs text-slate-900 print:block">
                         {item.phone && (
-                          <p className="font-bold">
+                          <p className="font-semibold">
                             {strings.callAction}: <bdi dir="ltr">{item.phone}</bdi>
                           </p>
                         )}
@@ -852,7 +866,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
 
                       {(tr?.what_to_bring ||
                         (tr?.how_to_start_steps && tr.how_to_start_steps.length > 0)) && (
-                        <div className="no-print mt-2.5">
+                        <div className="no-print mt-2">
                           <button
                             type="button"
                             aria-expanded={isExpanded}
@@ -863,7 +877,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                                 [item.id]: !prev[item.id],
                               }))
                             }
-                            className="inline-flex min-h-10 items-center gap-1.5 text-xs font-bold text-[#0b5d56] hover:underline"
+                            className="inline-flex min-h-9 items-center gap-1 text-xs font-medium text-[#0b5d56] hover:underline"
                           >
                             <span>
                               {isExpanded ? strings.hideSteps : strings.showSteps}
@@ -874,20 +888,20 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                           {isExpanded && (
                             <div
                               id={`steps-panel-${item.id}`}
-                              className="mt-2 space-y-2 rounded-xl border border-slate-200/80 bg-[#f8f7f3] p-3 text-xs text-slate-800"
+                              className="mt-2 space-y-2 border-t border-slate-100 pt-2.5 text-xs text-slate-700"
                             >
                               {tr?.what_to_bring && (
-                                <div>
-                                  <p className="font-bold text-slate-950">
-                                    {strings.whatToBring}
-                                  </p>
-                                  <p className="mt-0.5">{tr.what_to_bring}</p>
-                                </div>
+                                <p>
+                                  <strong className="font-medium text-slate-900">
+                                    {strings.whatToBring}:{" "}
+                                  </strong>
+                                  {tr.what_to_bring}
+                                </p>
                               )}
                               {tr?.how_to_start_steps &&
                                 tr.how_to_start_steps.length > 0 && (
                                   <div>
-                                    <p className="font-bold text-slate-950">
+                                    <p className="font-medium text-slate-900">
                                       {strings.howToStart}
                                     </p>
                                     <ol className="mt-1 list-decimal space-y-1 ps-4">
@@ -903,7 +917,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                       )}
                     </div>
 
-                    <div className="no-print mt-4 border-t border-slate-100 pt-3.5">
+                    <div className="no-print mt-4 border-t border-slate-100 pt-3">
                       <div
                         className={`grid gap-2 ${
                           isConfidential ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"
@@ -912,7 +926,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                         {telHref ? (
                           <a
                             href={telHref}
-                            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0b5d56] px-3 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-[#084742]"
+                            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-[#0b5d56]/30 bg-teal-50/80 px-3 text-xs font-semibold text-[#0b5d56] transition hover:bg-teal-100"
                           >
                             <span>{strings.callAction}:</span>
                             <bdi dir="ltr">{item.phone}</bdi>
@@ -922,7 +936,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                             href={safeSrcUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0b5d56] px-3 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-[#084742]"
+                            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[#0b5d56]/30 bg-teal-50/80 px-3 text-xs font-semibold text-[#0b5d56] transition hover:bg-teal-100"
                           >
                             {strings.officialSource}
                           </a>
@@ -933,27 +947,27 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                             href={mapsDirectionUrl(item.address, item.org_name)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 transition hover:bg-slate-50"
+                            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 transition hover:bg-slate-50"
                           >
                             {strings.directionsAction}
                           </a>
                         )}
                       </div>
 
-                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                         <div className="flex items-center gap-3">
                           <a
                             href={safeSrcUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex min-h-9 items-center font-semibold text-slate-700 underline underline-offset-2 hover:text-[#0b5d56]"
+                            className="inline-flex min-h-8 items-center text-slate-600 hover:text-[#0b5d56] hover:underline"
                           >
                             {strings.officialSource}
                           </a>
                           <button
                             type="button"
                             onClick={() => handleCopyShare(item, tr)}
-                            className="inline-flex min-h-9 items-center font-semibold text-slate-700 underline underline-offset-2 hover:text-[#0b5d56]"
+                            className="inline-flex min-h-8 items-center text-slate-600 hover:text-[#0b5d56] hover:underline"
                           >
                             {copiedId === item.id
                               ? strings.copiedNotice
@@ -963,16 +977,14 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
 
                         <div className="flex items-center gap-3">
                           <span>
-                            {strings.verifiedLabel}:{" "}
-                            <strong className="font-semibold text-slate-800">
-                              {formatVerifiedDate(item.last_verified_at, lang)}
-                            </strong>
+                            {strings.verifiedLabel}{" "}
+                            {formatDetroitDate(item.last_verified_at, lang)}
                           </span>
                           <button
                             type="button"
                             disabled={isFlagged}
                             onClick={() => handleFlagOutdated(item.id)}
-                            className="min-h-9 font-medium text-slate-600 underline underline-offset-2 hover:text-red-700 disabled:text-emerald-700 disabled:no-underline"
+                            className="min-h-8 text-slate-500 hover:text-red-700 hover:underline disabled:text-emerald-700 disabled:no-underline"
                           >
                             {isFlagged ? strings.flaggedThanks : strings.flagOutdated}
                           </button>
@@ -985,11 +997,11 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
             </div>
 
             {visibleResources.length < filteredResources.length && (
-              <div className="no-print mt-6 text-center">
+              <div className="no-print mt-5 text-center">
                 <button
                   type="button"
                   onClick={() => setShowAllCards(true)}
-                  className="inline-flex min-h-12 items-center rounded-2xl border-2 border-[#0b5d56] bg-white px-6 py-2.5 text-sm font-bold text-[#0b5d56] shadow-xs transition hover:bg-teal-50"
+                  className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-medium text-slate-900 transition hover:bg-slate-50"
                 >
                   {strings.showMorePrefix} ({filteredResources.length})
                 </button>

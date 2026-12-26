@@ -35,94 +35,72 @@ export function AppShell({
     window.location.replace("https://www.weather.gov/");
   }
 
+  const navItems = [
+    { href: "/", label: strings.navHub },
+    { href: "/sources", label: strings.navSources },
+    { href: "/submit", label: strings.navSubmit },
+    { href: "/verify", label: strings.navVerify },
+  ];
+
   return (
     <div dir={dir} className="flex min-h-screen flex-col bg-[#f8f7f3] text-slate-900">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:rounded-lg focus:bg-[#0b5d56] focus:px-4 focus:py-2 text-sm font-semibold text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:rounded-lg focus:bg-[#0b5d56] focus:px-4 focus:py-2 text-sm font-medium text-white"
       >
         {strings.skipToContent}
       </a>
 
       {topBanner}
 
-      <header className="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto max-w-6xl px-4 py-2.5 sm:px-6">
-          <div className="flex items-center justify-between gap-2">
+      <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="flex h-14 items-center justify-between gap-3">
             <Link
               href="/"
               className="flex min-h-11 items-center gap-2.5 text-start"
             >
               <span
                 aria-hidden="true"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0b5d56] text-sm font-black text-white shadow-xs"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0b5d56] text-xs font-bold tracking-tight text-white"
               >
                 FH
               </span>
               <span className="min-w-0">
-                <span className="block text-base font-extrabold tracking-tight text-slate-950 sm:text-lg">
+                <span className="block text-sm font-semibold tracking-tight text-slate-950 sm:text-base">
                   {APP_CONFIG.name}
                 </span>
-                <span className="hidden text-xs font-medium text-slate-600 sm:block">
+                <span className="hidden text-xs text-slate-500 sm:block">
                   {APP_CONFIG.regionLabel}
                 </span>
               </span>
             </Link>
 
-            <div className="flex items-center gap-1.5">
-              {/* Desktop Primary Nav */}
-              <nav aria-label="Primary" className="hidden items-center gap-1.5 md:flex">
-                <Link
-                  href="/"
-                  aria-current={pathname === "/" ? "page" : undefined}
-                  className={
-                    pathname === "/"
-                      ? "inline-flex min-h-11 items-center rounded-xl bg-teal-50 px-3.5 py-2 text-xs font-bold text-[#0b5d56] ring-1 ring-[#0b5d56]/25"
-                      : "inline-flex min-h-11 items-center rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                  }
-                >
-                  {strings.navHub}
-                </Link>
-                <Link
-                  href="/sources"
-                  aria-current={pathname === "/sources" ? "page" : undefined}
-                  className={
-                    pathname === "/sources"
-                      ? "inline-flex min-h-11 items-center rounded-xl bg-teal-50 px-3.5 py-2 text-xs font-bold text-[#0b5d56] ring-1 ring-[#0b5d56]/25"
-                      : "inline-flex min-h-11 items-center rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                  }
-                >
-                  {strings.navSources}
-                </Link>
-                <Link
-                  href="/submit"
-                  aria-current={pathname === "/submit" ? "page" : undefined}
-                  className={
-                    pathname === "/submit"
-                      ? "inline-flex min-h-11 items-center rounded-xl bg-teal-50 px-3.5 py-2 text-xs font-bold text-[#0b5d56] ring-1 ring-[#0b5d56]/25"
-                      : "inline-flex min-h-11 items-center rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-                  }
-                >
-                  {strings.navSubmit}
-                </Link>
-                <Link
-                  href="/verify"
-                  aria-current={pathname === "/verify" ? "page" : undefined}
-                  className={
-                    pathname === "/verify"
-                      ? "inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white"
-                      : "inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
-                  }
-                >
-                  {strings.navVerify}
-                </Link>
+            <div className="flex items-center gap-2">
+              <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
+                {navItems.map((item) => {
+                  const active = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      className={
+                        active
+                          ? "inline-flex h-9 items-center rounded-lg bg-teal-50 px-3 text-sm font-medium text-[#0b5d56]"
+                          : "inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950"
+                      }
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
               </nav>
 
-              {/* Survivor-Safe Quick Exit Button */}
               <button
                 type="button"
                 onClick={handleQuickExit}
-                className="inline-flex min-h-11 items-center rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-900 transition hover:bg-rose-100"
+                className="inline-flex min-h-10 items-center rounded-lg border border-rose-200 bg-rose-50/70 px-3 text-xs font-medium text-rose-800 transition hover:bg-rose-100 sm:min-h-9"
               >
                 {strings.quickExit}
               </button>
@@ -133,7 +111,7 @@ export function AppShell({
             <div
               role="group"
               aria-label="Language selector"
-              className="no-scrollbar mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5"
+              className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-slate-100 py-1.5"
             >
               {LANGUAGES.map((option) => {
                 const active = option.code === lang;
@@ -146,8 +124,8 @@ export function AppShell({
                     onClick={() => onLangChange(option.code)}
                     className={
                       active
-                        ? "min-h-10 shrink-0 rounded-full bg-[#0b5d56] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs"
-                        : "min-h-10 shrink-0 rounded-full border border-slate-300/90 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-100"
+                        ? "inline-flex min-h-9 shrink-0 items-center rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white sm:min-h-8"
+                        : "inline-flex min-h-9 shrink-0 items-center rounded-lg px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-950 sm:min-h-8"
                     }
                   >
                     {option.nativeName}
@@ -162,27 +140,32 @@ export function AppShell({
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-5 sm:px-6 md:pb-12 md:pt-8"
+        className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-5 sm:px-6 md:pb-12 md:pt-6"
       >
         {children}
       </main>
 
-      <footer className="no-print hidden border-t border-slate-200 bg-white py-6 md:block">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <footer className="no-print hidden border-t border-slate-200 bg-white py-5 md:block">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>{strings.footerNote}</p>
-          <p>
-            <Link href="/sources" className="font-semibold underline hover:text-[#0b5d56]">
+          <div className="flex items-center gap-4">
+            <Link href="/sources" className="text-slate-700 hover:text-[#0b5d56] hover:underline">
               {strings.navSources}
-            </Link>{" "}
-            · {APP_CONFIG.name} · MIT Open Source · AWS Amplify Gen 3
-          </p>
+            </Link>
+            <Link href={`/guide?lang=${lang}`} className="text-slate-700 hover:text-[#0b5d56] hover:underline">
+              {strings.printChecklist}
+            </Link>
+            <Link href="/submit" className="text-slate-700 hover:text-[#0b5d56] hover:underline">
+              {strings.navSubmit}
+            </Link>
+          </div>
         </div>
       </footer>
 
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile"
-        className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-md md:hidden"
+        className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-sm md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <ul className="grid grid-cols-4" role="list">
@@ -192,7 +175,7 @@ export function AppShell({
               aria-current={pathname === "/" ? "page" : undefined}
               className={
                 pathname === "/"
-                  ? "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-[#0b5d56] text-xs font-bold text-[#0b5d56]"
+                  ? "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-[#0b5d56] text-xs font-medium text-[#0b5d56]"
                   : "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-transparent text-xs font-medium text-slate-600"
               }
             >
@@ -202,7 +185,7 @@ export function AppShell({
                 className="h-5 w-5"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="1.8"
               >
                 <path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3v-10.5Z" />
               </svg>
@@ -223,7 +206,7 @@ export function AppShell({
                   className="h-5 w-5"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2"
+                  strokeWidth="1.8"
                 >
                   <circle cx="11" cy="11" r="7" />
                   <path d="m20 20-3.5-3.5" />
@@ -241,7 +224,7 @@ export function AppShell({
                   className="h-5 w-5"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2"
+                  strokeWidth="1.8"
                 >
                   <circle cx="11" cy="11" r="7" />
                   <path d="m20 20-3.5-3.5" />
@@ -257,7 +240,7 @@ export function AppShell({
               aria-current={pathname === "/submit" ? "page" : undefined}
               className={
                 pathname === "/submit"
-                  ? "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-[#0b5d56] text-xs font-bold text-[#0b5d56]"
+                  ? "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-[#0b5d56] text-xs font-medium text-[#0b5d56]"
                   : "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-transparent text-xs font-medium text-slate-600"
               }
             >
@@ -267,7 +250,7 @@ export function AppShell({
                 className="h-5 w-5"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="1.8"
               >
                 <path d="M12 5v14M5 12h14" />
               </svg>
@@ -281,7 +264,7 @@ export function AppShell({
               aria-current={pathname === "/verify" ? "page" : undefined}
               className={
                 pathname === "/verify"
-                  ? "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-[#0b5d56] text-xs font-bold text-[#0b5d56]"
+                  ? "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-[#0b5d56] text-xs font-medium text-[#0b5d56]"
                   : "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-transparent text-xs font-medium text-slate-600"
               }
             >
@@ -291,7 +274,7 @@ export function AppShell({
                 className="h-5 w-5"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="1.8"
               >
                 <path d="m9 12 2 2 4-4" />
                 <path d="M12 3 4 7v6c0 5 3.5 7.5 8 9 4.5-1.5 8-4 8-9V7l-8-4Z" />

@@ -11,7 +11,7 @@ export interface AuthenticatedUser {
 
 interface AuthGateCardProps {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   onAuthenticated: (
     user: AuthenticatedUser,
     profile: VerifierProfileRow | null
@@ -52,7 +52,7 @@ export function AuthGateCard({
         if (signUpRes.error) {
           setErrorMsg(
             signUpRes.error.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"
-              ? "An account with that email already exists. Switch to Sign In."
+              ? "An account with that email already exists. Switch to Sign in."
               : signUpRes.error.message || "Could not create account."
           );
           return;
@@ -80,7 +80,6 @@ export function AuthGateCard({
         return;
       }
 
-      // Least-privilege: new profiles ALWAYS start as 'contributor' (RLS enforces role = 'contributor')
       const existingRes = await backend
         .from("verifier_profiles")
         .select("user_id, display_name, organization, role, created_at")
@@ -103,7 +102,7 @@ export function AuthGateCard({
 
         if (insertRes.error) {
           setErrorMsg(
-            insertRes.error.message || "Signed in, but could not initialize contributor profile."
+            insertRes.error.message || "Signed in, but could not finish setting up your profile."
           );
           return;
         }
@@ -122,19 +121,14 @@ export function AuthGateCard({
   return (
     <section
       aria-labelledby="auth-gate-heading"
-      className="mx-auto max-w-lg rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
+      className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6"
     >
-      <div className="inline-flex items-center gap-2 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-[#0b5d56]">
-        <span aria-hidden="true">🔒</span>
-        Authorized Login Required for Posting & Moderation
-      </div>
-
-      <h2 id="auth-gate-heading" className="mt-3 text-xl font-extrabold text-slate-950">
+      <h2 id="auth-gate-heading" className="text-base font-semibold text-slate-950">
         {title}
       </h2>
-      <p className="mt-1 text-sm text-slate-600">{subtitle}</p>
+      {subtitle && <p className="mt-1 text-sm text-slate-600">{subtitle}</p>}
 
-      <div className="mt-5 grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1">
+      <div className="mt-4 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
         <button
           type="button"
           aria-pressed={mode === "signin"}
@@ -144,11 +138,11 @@ export function AuthGateCard({
           }}
           className={
             mode === "signin"
-              ? "min-h-11 rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-950 shadow-xs"
-              : "min-h-11 rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900"
+              ? "min-h-10 rounded-md bg-white px-3 text-sm font-medium text-slate-950 shadow-2xs"
+              : "min-h-10 rounded-md px-3 text-sm font-medium text-slate-600 hover:text-slate-900"
           }
         >
-          Sign In
+          Sign in
         </button>
         <button
           type="button"
@@ -159,11 +153,11 @@ export function AuthGateCard({
           }}
           className={
             mode === "signup"
-              ? "min-h-11 rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-950 shadow-xs"
-              : "min-h-11 rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900"
+              ? "min-h-10 rounded-md bg-white px-3 text-sm font-medium text-slate-950 shadow-2xs"
+              : "min-h-10 rounded-md px-3 text-sm font-medium text-slate-600 hover:text-slate-900"
           }
         >
-          Create Account
+          Create account
         </button>
       </div>
 
@@ -173,9 +167,9 @@ export function AuthGateCard({
             <div>
               <label
                 htmlFor="auth-fullname"
-                className="block text-xs font-semibold text-slate-800"
+                className="block text-sm font-medium text-slate-800"
               >
-                Full Name
+                Full name
               </label>
               <input
                 id="auth-fullname"
@@ -187,17 +181,17 @@ export function AuthGateCard({
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="e.g., Amina Hassan"
-                className="mt-1 block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base sm:text-sm"
+                placeholder="Amina Hassan"
+                className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
               />
             </div>
 
             <div>
               <label
                 htmlFor="auth-org"
-                className="block text-xs font-semibold text-slate-800"
+                className="block text-sm font-medium text-slate-800"
               >
-                Organization or Community Group (optional)
+                Organization (optional)
               </label>
               <input
                 id="auth-org"
@@ -208,8 +202,8 @@ export function AuthGateCard({
                 maxLength={160}
                 value={organization}
                 onChange={(e) => setOrganization(e.target.value)}
-                placeholder="e.g., Dearborn Food Mutual Aid"
-                className="mt-1 block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base sm:text-sm"
+                placeholder="Dearborn Food Mutual Aid"
+                className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
               />
             </div>
           </>
@@ -218,9 +212,9 @@ export function AuthGateCard({
         <div>
           <label
             htmlFor="auth-email"
-            className="block text-xs font-semibold text-slate-800"
+            className="block text-sm font-medium text-slate-800"
           >
-            Email Address
+            Email
           </label>
           <input
             id="auth-email"
@@ -233,7 +227,7 @@ export function AuthGateCard({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@organization.org"
-            className="mt-1 block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base sm:text-sm"
+            className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
           />
         </div>
 
@@ -241,7 +235,7 @@ export function AuthGateCard({
           <div className="flex items-center justify-between">
             <label
               htmlFor="auth-password"
-              className="block text-xs font-semibold text-slate-800"
+              className="block text-sm font-medium text-slate-800"
             >
               Password
             </label>
@@ -249,33 +243,35 @@ export function AuthGateCard({
               type="button"
               aria-pressed={showPassword}
               onClick={() => setShowPassword((prev) => !prev)}
-              className="min-h-9 text-xs font-semibold text-[#0b5d56] underline underline-offset-2"
+              className="text-xs font-medium text-[#0b5d56] hover:underline"
             >
-              {showPassword ? "Hide password" : "Show password"}
+              {showPassword ? "Hide" : "Show"}
             </button>
           </div>
-          <p id="auth-password-hint" className="mt-0.5 text-xs text-slate-600">
-            At least 8 characters.
-          </p>
           <input
             id="auth-password"
             name="password"
             type={showPassword ? "text" : "password"}
             autoComplete={mode === "signin" ? "current-password" : "new-password"}
-            aria-describedby="auth-password-hint"
+            aria-describedby={mode === "signup" ? "auth-password-hint" : undefined}
             enterKeyHint="done"
             minLength={8}
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base sm:text-sm"
+            className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
           />
+          {mode === "signup" && (
+            <p id="auth-password-hint" className="mt-1 text-xs text-slate-500">
+              Minimum 8 characters.
+            </p>
+          )}
         </div>
 
         {errorMsg && (
           <div
             role="alert"
-            className="rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-900"
+            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900"
           >
             {errorMsg}
           </div>
@@ -284,13 +280,15 @@ export function AuthGateCard({
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-[#0b5d56] px-4 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#084742] disabled:opacity-60"
+          className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[#0b5d56] px-4 text-sm font-medium text-white transition hover:bg-[#084742] disabled:opacity-60"
         >
           {busy
-            ? "Signing in..."
+            ? mode === "signin"
+              ? "Signing in..."
+              : "Creating account..."
             : mode === "signin"
-              ? "Sign In"
-              : "Create Contributor Account"}
+              ? "Sign in"
+              : "Create account"}
         </button>
       </form>
     </section>
