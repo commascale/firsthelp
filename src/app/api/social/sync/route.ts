@@ -12,6 +12,9 @@ const ALLOWED_RSS_HOSTS = new Set([
   "www.macombgov.org",
   "www.oakgov.com",
   "www.waynecounty.com",
+  "www.hud.gov",
+  "outliermedia.org",
+  "www.bridgedetroit.com",
 ]);
 
 interface RawSocialPost {

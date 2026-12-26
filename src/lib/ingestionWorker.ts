@@ -32,21 +32,23 @@ const ALLOWED_RSS_HOSTS = new Set([
   "www.oakgov.com",
   "www.waynecounty.com",
   "www.hud.gov",
+  "outliermedia.org",
+  "www.bridgedetroit.com",
 ]);
 
 const HUD_PRIORITY_ROTATION: { state: string; query: string; category: CategoryCode }[] = [
-  { state: "MS", query: "Food Pantry", category: "food" },
-  { state: "WV", query: "Community Action", category: "housing" },
-  { state: "LA", query: "Food Bank", category: "food" },
+  { state: "MS", query: "Food", category: "food" },
+  { state: "WV", query: "Shelter", category: "housing" },
+  { state: "LA", query: "Food", category: "food" },
   { state: "AL", query: "Legal Aid", category: "legal" },
-  { state: "TX", query: "Immigrant Services", category: "newcomer" },
-  { state: "PA", query: "Free Clinic", category: "health" },
-  { state: "OH", query: "Food Pantry", category: "food" },
-  { state: "NM", query: "Community Clinic", category: "health" },
-  { state: "AR", query: "Homeless Shelter", category: "housing" },
+  { state: "TX", query: "Immigrant", category: "newcomer" },
+  { state: "PA", query: "Clinic", category: "health" },
+  { state: "OH", query: "Food", category: "food" },
+  { state: "NM", query: "Clinic", category: "health" },
+  { state: "AR", query: "Mission", category: "housing" },
   { state: "TN", query: "Refugee", category: "newcomer" },
-  { state: "MD", query: "Recovery Center", category: "addiction" },
-  { state: "MI", query: "Food Pantry", category: "food" },
+  { state: "MD", query: "Recovery", category: "addiction" },
+  { state: "MI", query: "Food", category: "food" },
 ];
 
 function decodeXmlEntities(str: string): string {
@@ -198,6 +200,8 @@ export async function runIngestionWorker(options: {
         .in("platform", ["bluesky", "rss"]);
 
       for (const feed of (feeds ?? []) as SocialFeedSourceRow[]) {
+        // Skip the JSON IRS API connector inside the RSS loop (handled by Job 3 irs_hud)
+        if (feed.handle_or_url.includes("propublica.org/nonprofits/api")) continue;
         feedsScanned += 1;
         try {
           const posts =
@@ -381,8 +385,8 @@ export async function runIngestionWorker(options: {
           ((existingEins ?? []) as { irs_ein: string }[]).map((r) => r.irs_ein)
         );
 
-        for (const org of (json.organizations ?? []).slice(0, 6)) {
-          if (irsCandidatesQueued >= 2) break;
+        for (const org of (json.organizations ?? []).slice(0, 12)) {
+          if (irsCandidatesQueued >= 3) break;
           const ein = formatEin(org.ein);
           const name = String(org.name ?? "").trim();
           const city = String(org.city ?? "").trim();
