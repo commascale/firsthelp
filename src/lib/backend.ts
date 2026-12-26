@@ -51,15 +51,45 @@ export interface StarterPathTranslationRow {
 
 export interface IngestionSubmissionRow {
   id: number;
+  submitted_by: string | null;
   input_type: "flyer_image" | "social_post" | "municipal_url" | "manual_entry";
   org_name: string;
   category: CategoryCode;
   city: string;
   county: string;
+  address: string | null;
+  phone: string | null;
+  hours_summary: string | null;
+  is_free: boolean;
+  no_id_required: boolean;
+  walk_in: boolean;
+  languages_spoken: string[];
   raw_text: string;
   source_url: string | null;
   moderation_status: "pending" | "approved" | "rejected";
+  published_resource_id: number | null;
   created_at: string;
+}
+
+export interface VerifierProfileRow {
+  user_id: string;
+  display_name: string;
+  organization: string;
+  role: "contributor" | "verifier" | "admin";
+  created_at: string;
+}
+
+export interface UniversalSearchHit {
+  entity_type: "starter_path" | "resource" | "municipality";
+  entity_id: number;
+  slug: string;
+  category: string;
+  title: string;
+  subtitle: string;
+  city: string;
+  county: string;
+  match_hint: string;
+  rank: number;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

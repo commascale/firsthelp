@@ -1,8 +1,11 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fafaf8;
+  --background: #f8f7f3;
   --foreground: #0f172a;
+  --surface: #ffffff;
+  --accent: #0b5d56;
+  --accent-hover: #084742;
 }
 
 @theme inline {
@@ -13,15 +16,42 @@
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  line-height: 1.5;
+  text-align: start;
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+  overflow-wrap: break-word;
 }
 
 :where(a:any-link, button, input, select, textarea):focus-visible {
-  outline: 3px solid #0f766e;
+  outline: 3px solid #0b5d56;
   outline-offset: 2px;
+}
+
+/* Smooth horizontal snap rails on mobile without ugly scrollbars */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media print {
