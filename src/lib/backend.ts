@@ -25,7 +25,7 @@ export interface ResourceRow {
   is_event?: boolean;
   event_starts_at?: string | null;
   event_ends_at?: string | null;
-  status: "pending" | "verified" | "expired" | "flagged";
+  status: "pending" | "verified" | "paused" | "expired" | "flagged";
   last_verified_at: string;
 }
 
@@ -112,6 +112,7 @@ export interface IngestionSubmissionRow {
   category: CategoryCode;
   city: string;
   county: string;
+  state?: string;
   address: string | null;
   phone: string | null;
   hours_summary: string | null;
@@ -134,6 +135,8 @@ export interface VerifierProfileRow {
   display_name: string;
   organization: string;
   role: "contributor" | "verifier" | "admin";
+  assigned_states?: string[];
+  assigned_counties?: string[];
   created_at: string;
 }
 

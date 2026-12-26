@@ -56,6 +56,7 @@ export default function SubmitResourcePage() {
   const [category, setCategory] = useState<CategoryCode>("food");
   const [city, setCity] = useState("Detroit");
   const [county, setCounty] = useState("Wayne");
+  const [stateCode, setStateCode] = useState("MI");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [hoursSummary, setHoursSummary] = useState("");
@@ -77,7 +78,7 @@ export default function SubmitResourcePage() {
     const { data, error } = await backend
       .from("ingestion_submissions")
       .select(
-        "id, submitted_by, input_type, source_channel, org_name, category, city, county, address, phone, hours_summary, is_free, no_id_required, walk_in, is_event, event_starts_at, event_ends_at, languages_spoken, raw_text, source_url, moderation_status, published_resource_id, created_at"
+        "id, submitted_by, input_type, source_channel, org_name, category, city, county, state, address, phone, hours_summary, is_free, no_id_required, walk_in, is_event, event_starts_at, event_ends_at, languages_spoken, raw_text, source_url, moderation_status, published_resource_id, created_at"
       )
       .eq("submitted_by", userId)
       .order("created_at", { ascending: false })
@@ -201,8 +202,9 @@ export default function SubmitResourcePage() {
         org_name: orgName.trim(),
         category,
         city: city.trim(),
-        county,
-        address: address.trim() || `${city.trim()}, MI`,
+        county: county.trim() || "Regional",
+        state: stateCode.trim().toUpperCase().slice(0, 2) || "MI",
+        address: address.trim() || `${city.trim()}, ${stateCode.trim().toUpperCase().slice(0, 2) || "MI"}`,
         phone: phone.trim() || null,
         hours_summary: hoursSummary.trim() || "Check official source for hours",
         is_free: isFree,
@@ -419,7 +421,7 @@ export default function SubmitResourcePage() {
                   />
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-3">
                   <div>
                     <label
                       htmlFor="city-input"
@@ -446,19 +448,43 @@ export default function SubmitResourcePage() {
                     >
                       County
                     </label>
-                    <select
+                    <input
                       id="county-input"
+                      name="county"
+                      type="text"
+                      list="known-counties"
+                      maxLength={80}
+                      required
                       value={county}
                       onChange={(e) => setCounty(e.target.value)}
-                      className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base sm:text-sm"
-                    >
+                      placeholder="Wayne, Cook, Harris..."
+                      className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm"
+                    />
+                    <datalist id="known-counties">
                       {APP_CONFIG.counties.map((c) => (
-                        <option key={c} value={c}>
-                          {c} County
-                        </option>
+                        <option key={c} value={c} />
                       ))}
-                      <option value="Other">Other county</option>
-                    </select>
+                    </datalist>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="state-input"
+                      className="block text-sm font-medium text-slate-800"
+                    >
+                      State
+                    </label>
+                    <input
+                      id="state-input"
+                      name="state"
+                      type="text"
+                      maxLength={2}
+                      required
+                      value={stateCode}
+                      onChange={(e) => setStateCode(e.target.value.toUpperCase())}
+                      placeholder="MI"
+                      className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-base uppercase sm:text-sm"
+                    />
                   </div>
                 </div>
 
