@@ -1,0 +1,96 @@
+export const APP_CONFIG = {
+  /** Single brand name constant — swap here once final name is locked */
+  name: "FirstHelp",
+  slug: "firsthelp",
+  regionLabel: "Metro Detroit & Southeast Michigan",
+  counties: ["Wayne", "Oakland", "Macomb"] as const,
+} as const;
+
+export type LangCode = "en" | "ar" | "es" | "bs" | "bn";
+
+export interface LangOption {
+  code: LangCode;
+  nativeName: string;
+  englishName: string;
+  dir: "ltr" | "rtl";
+}
+
+export const LANGUAGES: readonly LangOption[] = [
+  { code: "en", nativeName: "English", englishName: "English", dir: "ltr" },
+  { code: "ar", nativeName: "العربية", englishName: "Arabic", dir: "rtl" },
+  { code: "es", nativeName: "Español", englishName: "Spanish", dir: "ltr" },
+  { code: "bs", nativeName: "Bosanski", englishName: "Bosnian", dir: "ltr" },
+  { code: "bn", nativeName: "বাংলা", englishName: "Bengali", dir: "ltr" },
+] as const;
+
+export type CategoryCode =
+  | "newcomer"
+  | "food"
+  | "addiction"
+  | "housing"
+  | "legal"
+  | "health";
+
+/**
+ * Deterministic crisis trigger words (zero LLM).
+ * Any match immediately elevates the emergency 911 / 988 / SAMHSA / DV banner.
+ */
+export const CRISIS_KEYWORDS = [
+  "overdose",
+  "narcan",
+  "suicide",
+  "kill myself",
+  "self harm",
+  "unsafe",
+  "domestic",
+  "abuse",
+  "shelter tonight",
+  "homeless tonight",
+  "detox",
+  "withdraw",
+  "988",
+  "911",
+  "جرعة زائدة",
+  "انتحار",
+  "مأوى",
+  "sobredosis",
+  "suicidio",
+  "refugio",
+  "predoziranje",
+  "sklonište",
+  "ওভারডোজ",
+  "আশ্রয়",
+] as const;
+
+export function hasCrisisKeyword(query: string): boolean {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) return false;
+  return CRISIS_KEYWORDS.some((kw) => normalized.includes(kw));
+}
+
+export const EMERGENCY_CONTACTS = [
+  {
+    id: "911",
+    label: "911",
+    tel: "911",
+    desc: "Immediate danger or overdose emergency",
+  },
+  {
+    id: "988",
+    label: "988 Suicide & Crisis Lifeline",
+    tel: "988",
+    desc: "Call or text 24/7 — free & confidential",
+  },
+  {
+    id: "samhsa",
+    label: "SAMHSA Helpline: 1-800-662-4357",
+    tel: "18006624357",
+    desc: "24/7 addiction & mental health referrals",
+  },
+  {
+    id: "dv",
+    label: "Domestic Violence: 1-800-799-7233",
+    tel: "18007997233",
+    desc: "24/7 confidential safety support",
+  },
+] as const;

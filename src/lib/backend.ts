@@ -1,0 +1,84 @@
+import { createClient } from "@aws-amplifygen3/backend-client-js";
+import type { CategoryCode, LangCode } from "./config";
+
+export interface ResourceRow {
+  id: number;
+  slug: string;
+  org_name: string;
+  category: CategoryCode;
+  address: string;
+  city: string;
+  county: string;
+  state: string;
+  phone: string | null;
+  website_url: string | null;
+  source_url: string;
+  source_type: "municipal" | "county" | "nonprofit_site" | "social_flyer";
+  hours_summary: string;
+  is_free: boolean;
+  no_id_required: boolean;
+  walk_in: boolean;
+  languages_spoken: string[];
+  status: "pending" | "verified" | "expired" | "flagged";
+  last_verified_at: string;
+}
+
+export interface ResourceTranslationRow {
+  id: number;
+  resource_id: number;
+  lang: LangCode;
+  title: string;
+  plain_summary: string;
+  what_to_bring: string;
+  how_to_start_steps: string[];
+}
+
+export interface StarterPathRow {
+  id: number;
+  slug: string;
+  category: CategoryCode;
+  sort_order: number;
+}
+
+export interface StarterPathTranslationRow {
+  id: number;
+  starter_path_id: number;
+  lang: LangCode;
+  title: string;
+  subtitle: string;
+  steps_json: string[];
+}
+
+export interface IngestionSubmissionRow {
+  id: number;
+  input_type: "flyer_image" | "social_post" | "municipal_url" | "manual_entry";
+  org_name: string;
+  category: CategoryCode;
+  city: string;
+  county: string;
+  raw_text: string;
+  source_url: string | null;
+  moderation_status: "pending" | "approved" | "rejected";
+  created_at: string;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let cachedClient: ReturnType<typeof createClient<any>> | undefined;
+
+/**
+ * Browser-safe Amplify Gen 3 Backend client singleton.
+ * Only invoke from 'use client' effects or event handlers (never during SSR render).
+ */
+export function getBackend() {
+  if (!cachedClient) {
+    const url = process.env.AMPLIFY_BACKEND_URL;
+    const key = process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;
+    if (!url || !key) {
+      throw new Error(
+        "Amplify backend environment variables are not configured. Run via `aws amplifygen3 local run` or deploy on AWS Amplify Gen 3."
+      );
+    }
+    cachedClient = createClient(url, key);
+  }
+  return cachedClient;
+}
