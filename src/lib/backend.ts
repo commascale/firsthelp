@@ -22,6 +22,9 @@ export interface ResourceRow {
   no_id_required: boolean;
   walk_in: boolean;
   languages_spoken: string[];
+  is_event?: boolean;
+  event_starts_at?: string | null;
+  event_ends_at?: string | null;
   status: "pending" | "verified" | "expired" | "flagged";
   last_verified_at: string;
 }
@@ -61,18 +64,50 @@ export interface MunicipalityRow {
   zip_prefixes: string[];
 }
 
+export interface SocialFeedSourceRow {
+  id: number;
+  name: string;
+  platform:
+    | "bluesky"
+    | "rss"
+    | "ical"
+    | "meta_graph"
+    | "newsletter"
+    | "community_social";
+  handle_or_url: string;
+  county: string;
+  default_category: CategoryCode;
+  description: string;
+  is_active: boolean;
+  last_synced_at: string | null;
+  last_sync_status: string;
+  items_imported: number;
+}
+
 export interface HubBundle {
   resources: ResourceRow[];
   translations: ResourceTranslationRow[];
   starter_paths: StarterPathRow[];
   starter_path_translations: StarterPathTranslationRow[];
   municipalities: MunicipalityRow[];
+  social_feed_sources?: SocialFeedSourceRow[];
 }
+
+export type SourceChannel =
+  | "manual_form"
+  | "instagram_caption"
+  | "facebook_post"
+  | "whatsapp_flyer"
+  | "bluesky_feed"
+  | "rss_ical_feed"
+  | "meta_partner_api"
+  | "newsletter_email";
 
 export interface IngestionSubmissionRow {
   id: number;
   submitted_by: string | null;
   input_type: "flyer_image" | "social_post" | "municipal_url" | "manual_entry";
+  source_channel?: SourceChannel;
   org_name: string;
   category: CategoryCode;
   city: string;
@@ -83,6 +118,9 @@ export interface IngestionSubmissionRow {
   is_free: boolean;
   no_id_required: boolean;
   walk_in: boolean;
+  is_event?: boolean;
+  event_starts_at?: string | null;
+  event_ends_at?: string | null;
   languages_spoken: string[];
   raw_text: string;
   source_url: string | null;
@@ -97,6 +135,32 @@ export interface VerifierProfileRow {
   organization: string;
   role: "contributor" | "verifier" | "admin";
   created_at: string;
+}
+
+export interface FreshnessRadarData {
+  flagged: {
+    resource_id: number;
+    org_name: string;
+    city: string;
+    last_verified_at: string;
+    flag_count: number;
+    latest_note: string | null;
+    latest_flagged_at: string;
+  }[];
+  stale: {
+    resource_id: number;
+    org_name: string;
+    city: string;
+    county: string;
+    last_verified_at: string;
+  }[];
+  upcoming_events: {
+    resource_id: number;
+    org_name: string;
+    city: string;
+    event_starts_at: string | null;
+    event_ends_at: string | null;
+  }[];
 }
 
 export interface UniversalSearchHit {

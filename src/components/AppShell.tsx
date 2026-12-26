@@ -84,6 +84,17 @@ export function AppShell({
                   {strings.navHub}
                 </Link>
                 <Link
+                  href="/sources"
+                  aria-current={pathname === "/sources" ? "page" : undefined}
+                  className={
+                    pathname === "/sources"
+                      ? "inline-flex min-h-11 items-center rounded-xl bg-teal-50 px-3.5 py-2 text-xs font-bold text-[#0b5d56] ring-1 ring-[#0b5d56]/25"
+                      : "inline-flex min-h-11 items-center rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                  }
+                >
+                  {strings.navSources}
+                </Link>
+                <Link
                   href="/submit"
                   aria-current={pathname === "/submit" ? "page" : undefined}
                   className={
@@ -159,7 +170,12 @@ export function AppShell({
       <footer className="no-print hidden border-t border-slate-200 bg-white py-6 md:block">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>{strings.footerNote}</p>
-          <p>{APP_CONFIG.name} · MIT Open Source · AWS Amplify Gen 3</p>
+          <p>
+            <Link href="/sources" className="font-semibold underline hover:text-[#0b5d56]">
+              {strings.navSources}
+            </Link>{" "}
+            · {APP_CONFIG.name} · MIT Open Source · AWS Amplify Gen 3
+          </p>
         </div>
       </footer>
 

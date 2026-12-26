@@ -96,6 +96,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
   const [onlyNoId, setOnlyNoId] = useState(false);
   const [onlyWalkIn, setOnlyWalkIn] = useState(false);
   const [onlyFree, setOnlyFree] = useState(false);
+  const [onlyEvents, setOnlyEvents] = useState(false);
   const [showAllCards, setShowAllCards] = useState(false);
 
   const [bundle, setBundle] = useState<HubBundle | null>(initialBundle);
@@ -224,6 +225,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     onlyNoId ||
     onlyWalkIn ||
     onlyFree ||
+    onlyEvents ||
     searchQuery.trim().length > 0;
 
   // Uses the exact same unified search index as UniversalSearchBar (zero dropdown/grid mismatch!)
@@ -235,6 +237,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
       if (onlyNoId && !item.no_id_required) return false;
       if (onlyWalkIn && !item.walk_in) return false;
       if (onlyFree && !item.is_free) return false;
+      if (onlyEvents && !item.is_event) return false;
 
       if (q && searchIndex) {
         if (highlightedResourceId === item.id) return true;
@@ -249,6 +252,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     onlyNoId,
     onlyWalkIn,
     onlyFree,
+    onlyEvents,
     deferredQuery,
     searchIndex,
     highlightedResourceId,
@@ -267,6 +271,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     setOnlyNoId(false);
     setOnlyWalkIn(false);
     setOnlyFree(false);
+    setOnlyEvents(false);
     setSearchQuery("");
     setActivePathSlug(null);
     setHighlightedResourceId(null);
@@ -279,6 +284,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     setOnlyNoId(false);
     setOnlyWalkIn(false);
     setOnlyFree(false);
+    setOnlyEvents(false);
     setSearchQuery("");
     setShowAllCards(true);
     setHighlightedResourceId(resourceId);
@@ -689,6 +695,19 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
             >
               {strings.filterFree}
             </button>
+
+            <button
+              type="button"
+              aria-pressed={onlyEvents}
+              onClick={() => setOnlyEvents((prev) => !prev)}
+              className={
+                onlyEvents
+                  ? "min-h-11 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white"
+                  : "min-h-11 rounded-xl border border-amber-300 bg-amber-50/70 px-3.5 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-100"
+              }
+            >
+              {strings.filterEvents}
+            </button>
           </div>
         </div>
 
@@ -764,6 +783,11 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                   >
                     <div>
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {item.is_event && (
+                          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-950 ring-1 ring-amber-300">
+                            {strings.popUpBadge}
+                          </span>
+                        )}
                         <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-800">
                           {item.city} · {item.county}
                         </span>

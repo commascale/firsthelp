@@ -6,69 +6,35 @@ import { APP_CONFIG, LANGUAGES, type CategoryCode, type LangCode } from "@/lib/c
 import {
   getBackend,
   type IngestionSubmissionRow,
+  type SourceChannel,
   type VerifierProfileRow,
 } from "@/lib/backend";
+import { parseSocialCaption } from "@/lib/captionParser";
 import { isValidHttpUrl } from "@/lib/urlSafety";
 import { AppShell } from "@/components/AppShell";
 import { AuthGateCard, type AuthenticatedUser } from "@/components/AuthGateCard";
 
-const SAMPLE_FLYERS = [
+const SAMPLE_SOCIAL_CAPTIONS = [
   {
-    id: "hamtramck-food",
-    label: "1. Hamtramck Saturday Food Drive",
-    inputType: "social_post" as const,
-    orgName: "Hamtramck Community Saturday Food Drive (Demo)",
-    category: "food" as CategoryCode,
-    city: "Hamtramck",
-    county: "Wayne",
-    address: "9500 Joseph Campau Ave, Hamtramck, MI 48212",
-    phone: "(866) 453-2637",
-    hoursSummary: "Saturdays 10:00 AM – 1:00 PM",
-    sourceUrl: "https://www.gcfb.org/get-help/",
-    isFree: true,
-    noIdRequired: true,
-    walkIn: true,
-    languages: ["en", "ar", "bn", "bs"] as LangCode[],
-    rawText:
-      "FREE fresh produce & halal pantry boxes this Saturday 10:00 AM – 1:00 PM on Joseph Campau Ave in Hamtramck. Walk-up & drive-up welcome. NO ID REQUIRED. Arabic, Bengali, Bosnian, and English volunteers on site.",
+    id: "ig-hamtramck",
+    label: "Instagram: Hamtramck Saturday Food Drive",
+    channel: "instagram_caption" as SourceChannel,
+    caption:
+      "Hamtramck Community Saturday Food Drive (Demo) — FREE fresh produce & halal pantry boxes this Saturday 10:00 AM – 1:00 PM at 9500 Joseph Campau Ave, Hamtramck, MI 48212. Walk-up & drive-up welcome! NO ID REQUIRED. Call (866) 453-2637 or visit https://www.gcfb.org/get-help/ — Arabic, Bengali, Bosnian, and English volunteers on site. #MetroDetroit #FreeFood",
   },
   {
-    id: "warren-narcan",
-    label: "2. Warren Free Narcan & Recovery Pop-Up",
-    inputType: "flyer_image" as const,
-    orgName: "Warren Peer Recovery & Free Narcan Walk-In (Demo)",
-    category: "addiction" as CategoryCode,
-    city: "Warren",
-    county: "Macomb",
-    address: "27690 Van Dyke Ave, Warren, MI 48093",
-    phone: "(833) 202-4673",
-    hoursSummary: "Thursdays 2:00 PM – 6:00 PM · Walk-In",
-    sourceUrl: "https://www.familiesagainstnarcotics.org/",
-    isFree: true,
-    noIdRequired: true,
-    walkIn: true,
-    languages: ["en", "ar", "bs"] as LangCode[],
-    rawText:
-      "Free anonymous Narcan nasal spray kits, fentanyl test strips, and judgment-free peer recovery coaching in Warren. No ID, no insurance, no cost.",
+    id: "fb-warren",
+    label: "Facebook: Warren Free Narcan Pop-Up",
+    channel: "facebook_post" as SourceChannel,
+    caption:
+      "Warren Peer Recovery & Free Narcan Walk-In (Demo) — Pop-up clinic Thursday 2:00 PM - 6:00 PM at 27690 Van Dyke Ave, Warren, MI 48093. Free anonymous Narcan nasal spray kits and recovery coaching. No ID needed, walk-in welcome. Call (833) 202-4673 or https://www.familiesagainstnarcotics.org/ — English, Arabic, Bosnian support.",
   },
   {
-    id: "dearborn-esl",
-    label: "3. Dearborn Evening ESL & Welcome Clinic",
-    inputType: "municipal_url" as const,
-    orgName: "Dearborn Evening ESL & Newcomer Help Desk (Demo)",
-    category: "newcomer" as CategoryCode,
-    city: "Dearborn",
-    county: "Wayne",
-    address: "16301 Michigan Ave, Dearborn, MI 48126",
-    phone: "(313) 943-2330",
-    hoursSummary: "Tue & Thu 5:30 PM – 7:30 PM",
-    sourceUrl: "https://dearbornlibrary.org/",
-    isFree: true,
-    noIdRequired: true,
-    walkIn: true,
-    languages: ["en", "ar"] as LangCode[],
-    rawText:
-      "Free beginner English conversation circle, school enrollment help, and Arabic/English document reading clinic for newly arrived Metro Detroit families.",
+    id: "wa-dearborn",
+    label: "WhatsApp: Dearborn ESL Welcome Circle",
+    channel: "whatsapp_flyer" as SourceChannel,
+    caption:
+      "Dearborn Evening ESL & Newcomer Help Desk (Demo) — Free beginner English circle & school enrollment help Tuesday 5:30 PM – 7:30 PM at 16301 Michigan Ave, Dearborn, MI 48126. Walk-in, no ID needed. Arabic & English volunteers. Call (313) 943-2330 · https://dearbornlibrary.org/",
   },
 ] as const;
 
@@ -78,9 +44,10 @@ export default function SubmitResourcePage() {
   const [profile, setProfile] = useState<VerifierProfileRow | null>(null);
   const [mySubmissions, setMySubmissions] = useState<IngestionSubmissionRow[]>([]);
 
-  const [inputType, setInputType] = useState<
-    "social_post" | "municipal_url" | "flyer_image" | "manual_entry"
-  >("social_post");
+  const [sourceChannel, setSourceChannel] = useState<SourceChannel>("instagram_caption");
+  const [rawCaption, setRawCaption] = useState("");
+  const [extractedSummary, setExtractedSummary] = useState<string[]>([]);
+
   const [orgName, setOrgName] = useState("");
   const [category, setCategory] = useState<CategoryCode>("food");
   const [city, setCity] = useState("Detroit");
@@ -89,10 +56,12 @@ export default function SubmitResourcePage() {
   const [phone, setPhone] = useState("");
   const [hoursSummary, setHoursSummary] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
-  const [rawText, setRawText] = useState("");
   const [isFree, setIsFree] = useState(true);
   const [noIdRequired, setNoIdRequired] = useState(true);
   const [walkIn, setWalkIn] = useState(true);
+  const [isEvent, setIsEvent] = useState(false);
+  const [eventStartsAt, setEventStartsAt] = useState("");
+  const [eventEndsAt, setEventEndsAt] = useState("");
   const [languagesSpoken, setLanguagesSpoken] = useState<LangCode[]>(["en"]);
 
   const [submitting, setSubmitting] = useState(false);
@@ -104,7 +73,7 @@ export default function SubmitResourcePage() {
     const { data, error } = await backend
       .from("ingestion_submissions")
       .select(
-        "id, submitted_by, input_type, org_name, category, city, county, address, phone, hours_summary, is_free, no_id_required, walk_in, languages_spoken, raw_text, source_url, moderation_status, published_resource_id, created_at"
+        "id, submitted_by, input_type, source_channel, org_name, category, city, county, address, phone, hours_summary, is_free, no_id_required, walk_in, is_event, event_starts_at, event_ends_at, languages_spoken, raw_text, source_url, moderation_status, published_resource_id, created_at"
       )
       .eq("submitted_by", userId)
       .order("created_at", { ascending: false })
@@ -156,6 +125,28 @@ export default function SubmitResourcePage() {
     setStatusMessage(null);
   }
 
+  function runCaptionAutoExtract(captionInput: string) {
+    if (!captionInput.trim()) return;
+    const parsed = parseSocialCaption(captionInput);
+    setOrgName(parsed.orgName);
+    setCategory(parsed.category);
+    setCity(parsed.city);
+    setCounty(parsed.county);
+    if (parsed.address) setAddress(parsed.address);
+    if (parsed.phone) setPhone(parsed.phone);
+    if (parsed.hoursSummary) setHoursSummary(parsed.hoursSummary);
+    if (parsed.sourceUrl) setSourceUrl(parsed.sourceUrl);
+    setIsFree(parsed.isFree);
+    setNoIdRequired(parsed.noIdRequired);
+    setWalkIn(parsed.walkIn);
+    setIsEvent(parsed.isEvent);
+    if (parsed.eventStartsAt) setEventStartsAt(parsed.eventStartsAt);
+    if (parsed.eventEndsAt) setEventEndsAt(parsed.eventEndsAt);
+    setLanguagesSpoken(parsed.languagesSpoken);
+    setExtractedSummary(parsed.extractedFields);
+    setErrorMessage(null);
+  }
+
   function toggleSpokenLang(code: LangCode) {
     setLanguagesSpoken((prev) =>
       prev.includes(code)
@@ -166,24 +157,6 @@ export default function SubmitResourcePage() {
     );
   }
 
-  function applySample(sample: (typeof SAMPLE_FLYERS)[number]) {
-    setInputType(sample.inputType);
-    setOrgName(sample.orgName);
-    setCategory(sample.category);
-    setCity(sample.city);
-    setCounty(sample.county);
-    setAddress(sample.address);
-    setPhone(sample.phone);
-    setHoursSummary(sample.hoursSummary);
-    setSourceUrl(sample.sourceUrl);
-    setIsFree(sample.isFree);
-    setNoIdRequired(sample.noIdRequired);
-    setWalkIn(sample.walkIn);
-    setLanguagesSpoken([...sample.languages]);
-    setRawText(sample.rawText);
-    setErrorMessage(null);
-  }
-
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!user) return;
@@ -191,9 +164,30 @@ export default function SubmitResourcePage() {
     setStatusMessage(null);
 
     if (sourceUrl.trim() && !isValidHttpUrl(sourceUrl)) {
-      setErrorMessage("Source URL must be a valid https:// or http:// link without credentials.");
+      setErrorMessage(
+        "Source URL must be a valid https:// or http:// link without credentials."
+      );
       return;
     }
+
+    if (isEvent && eventStartsAt && eventEndsAt) {
+      if (new Date(eventEndsAt) <= new Date(eventStartsAt)) {
+        setErrorMessage("Event end time must be after the start time.");
+        return;
+      }
+    }
+
+    const inputType =
+      sourceChannel === "instagram_caption" ||
+      sourceChannel === "facebook_post" ||
+      sourceChannel === "bluesky_feed" ||
+      sourceChannel === "meta_partner_api"
+        ? "social_post"
+        : sourceChannel === "whatsapp_flyer"
+          ? "flyer_image"
+          : sourceChannel === "rss_ical_feed"
+            ? "municipal_url"
+            : "manual_entry";
 
     setSubmitting(true);
     try {
@@ -201,6 +195,7 @@ export default function SubmitResourcePage() {
       const { error } = await backend.from("ingestion_submissions").insert({
         submitted_by: user.id,
         input_type: inputType,
+        source_channel: sourceChannel,
         org_name: orgName.trim(),
         category,
         city: city.trim(),
@@ -211,8 +206,11 @@ export default function SubmitResourcePage() {
         is_free: isFree,
         no_id_required: noIdRequired,
         walk_in: walkIn,
+        is_event: isEvent,
+        event_starts_at: isEvent && eventStartsAt ? new Date(eventStartsAt).toISOString() : null,
+        event_ends_at: isEvent && eventEndsAt ? new Date(eventEndsAt).toISOString() : null,
         languages_spoken: languagesSpoken,
-        raw_text: rawText.trim(),
+        raw_text: rawCaption.trim(),
         source_url: sourceUrl.trim() || null,
         moderation_status: "pending",
       });
@@ -225,14 +223,20 @@ export default function SubmitResourcePage() {
       }
 
       setStatusMessage(
-        "Submitted to the Community Verifier queue! Once a verified moderator approves it, it publishes live automatically."
+        isEvent
+          ? "Pop-up event submitted to the Verifier queue! Once approved, it will auto-expire cleanly after its end time."
+          : "Submitted to the Community Verifier queue! Once approved, it publishes live automatically."
       );
       setOrgName("");
       setAddress("");
       setPhone("");
       setHoursSummary("");
       setSourceUrl("");
-      setRawText("");
+      setRawCaption("");
+      setExtractedSummary([]);
+      setIsEvent(false);
+      setEventStartsAt("");
+      setEventEndsAt("");
       await loadMySubmissions(user.id);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Unexpected submission error.");
@@ -247,11 +251,11 @@ export default function SubmitResourcePage() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-extrabold text-slate-950 sm:text-3xl">
-              Post a Local Flyer, Event, or County Resource
+              Post a Social Flyer, Pop-Up Drive, or County Link
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Help-seekers browse anonymously. Posting requires an authorized account
-              enforced by Better Auth + PostgreSQL Row-Level Security.
+              Paste any Instagram, Facebook, or WhatsApp flyer caption to auto-extract
+              fields instantly. Posting requires authorized login enforced by Postgres RLS.
             </p>
           </div>
           {user && (
@@ -273,7 +277,7 @@ export default function SubmitResourcePage() {
           <div className="mt-6">
             <AuthGateCard
               title="Sign in to post a community resource"
-              subtitle="Create a free authorized contributor account to submit flyers, food drives, or municipal links. Unauthenticated posting is blocked at the PostgreSQL layer."
+              subtitle="Create a free authorized contributor account to submit Instagram/Facebook flyers, pop-up food drives, or county links. Unauthenticated posting is blocked at the PostgreSQL layer."
               onAuthenticated={async (authUser, prof) => {
                 setUser(authUser);
                 setProfile(prof);
@@ -283,66 +287,121 @@ export default function SubmitResourcePage() {
           </div>
         ) : (
           <div className="mt-6 space-y-6">
-            <div className="rounded-2xl border border-teal-200 bg-teal-50/80 p-4 text-xs text-teal-950">
+            {/* Smart Social Caption Extractor Box */}
+            <section
+              aria-labelledby="smart-extract-heading"
+              className="rounded-3xl border border-teal-200 bg-teal-50/70 p-5"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  Signed in as{" "}
-                  <strong>{profile?.display_name ?? user.name ?? user.email}</strong>
-                  {profile?.organization ? ` · ${profile.organization}` : ""} ·{" "}
-                  <span className="rounded-full bg-teal-200/80 px-2 py-0.5 font-bold uppercase">
-                    {profile?.role ?? "contributor"}
-                  </span>
+                <h2 id="smart-extract-heading" className="text-sm font-extrabold text-teal-950">
+                  Step 1 — Paste Instagram / Facebook / WhatsApp Flyer & Auto-Extract
+                </h2>
+                <span className="rounded-full bg-teal-200/80 px-2.5 py-0.5 text-xs font-bold text-teal-950 uppercase">
+                  {profile?.role ?? "contributor"}
+                </span>
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {SAMPLE_SOCIAL_CAPTIONS.map((sample) => (
+                  <button
+                    key={sample.id}
+                    type="button"
+                    onClick={() => {
+                      setSourceChannel(sample.channel);
+                      setRawCaption(sample.caption);
+                      runCaptionAutoExtract(sample.caption);
+                    }}
+                    className="inline-flex min-h-10 items-center rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[#0b5d56] shadow-2xs ring-1 ring-teal-300 hover:bg-teal-50"
+                  >
+                    {sample.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-3">
+                <label
+                  htmlFor="raw-caption-box"
+                  className="block text-xs font-semibold text-teal-950"
+                >
+                  Paste raw social post, flyer text, or newsletter blurb
+                </label>
+                <textarea
+                  id="raw-caption-box"
+                  rows={4}
+                  maxLength={4000}
+                  value={rawCaption}
+                  onChange={(e) => setRawCaption(e.target.value)}
+                  placeholder="Paste any nonprofit Instagram caption, Facebook food-drive post, or WhatsApp announcement..."
+                  className="mt-1 block w-full rounded-2xl border border-teal-300 bg-white px-3.5 py-2.5 text-base sm:text-sm"
+                />
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => runCaptionAutoExtract(rawCaption)}
+                    disabled={!rawCaption.trim()}
+                    className="inline-flex min-h-11 items-center rounded-xl bg-[#0b5d56] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#084742] disabled:opacity-50"
+                  >
+                    Auto-Extract Details into Form
+                  </button>
+                  <Link
+                    href="/sources"
+                    className="text-xs font-semibold text-teal-900 underline"
+                  >
+                    How our social pipeline works →
+                  </Link>
                 </div>
               </div>
-              <div className="mt-3">
-                <p className="font-semibold text-teal-900">
-                  1-tap sample Metro Detroit flyers (preview testing):
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {SAMPLE_FLYERS.map((sample) => (
-                    <button
-                      key={sample.id}
-                      type="button"
-                      onClick={() => applySample(sample)}
-                      className="inline-flex min-h-10 items-center rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[#0b5d56] shadow-2xs ring-1 ring-teal-300 hover:bg-teal-50"
+
+              {extractedSummary.length > 0 && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="mt-3 flex flex-wrap gap-1.5 rounded-2xl bg-white p-3"
+                >
+                  <span className="text-xs font-bold text-emerald-900">
+                    Auto-detected:
+                  </span>
+                  {extractedSummary.map((tag, i) => (
+                    <span
+                      key={i}
+                      className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-950"
                     >
-                      {sample.label}
-                    </button>
+                      {tag}
+                    </span>
                   ))}
                 </div>
-              </div>
-            </div>
+              )}
+            </section>
 
+            {/* Structured Review & Submit Form */}
             <form
               onSubmit={handleSubmit}
               className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
             >
+              <h2 className="text-sm font-extrabold text-slate-950">
+                Step 2 — Verify Extracted Details & Submit
+              </h2>
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label
-                    htmlFor="input-type"
+                    htmlFor="source-channel"
                     className="block text-xs font-semibold text-slate-800"
                   >
-                    Source Type
+                    Social / Source Channel
                   </label>
                   <select
-                    id="input-type"
-                    value={inputType}
-                    onChange={(e) =>
-                      setInputType(
-                        e.target.value as
-                          | "social_post"
-                          | "municipal_url"
-                          | "flyer_image"
-                          | "manual_entry"
-                      )
-                    }
+                    id="source-channel"
+                    value={sourceChannel}
+                    onChange={(e) => setSourceChannel(e.target.value as SourceChannel)}
                     className="mt-1 block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
                   >
-                    <option value="social_post">Nonprofit Social Post (IG / FB)</option>
-                    <option value="municipal_url">County / Municipal Web Page</option>
-                    <option value="flyer_image">Community Flyer Details</option>
-                    <option value="manual_entry">Direct Nonprofit Update</option>
+                    <option value="instagram_caption">Instagram Post / Flyer</option>
+                    <option value="facebook_post">Facebook Page / Community Group</option>
+                    <option value="whatsapp_flyer">WhatsApp / Community Forward</option>
+                    <option value="newsletter_email">Nonprofit Email Newsletter</option>
+                    <option value="rss_ical_feed">County / Municipal Web Page</option>
+                    <option value="manual_form">Direct Nonprofit Update</option>
                   </select>
                 </div>
 
@@ -499,7 +558,7 @@ export default function SubmitResourcePage() {
                     htmlFor="source-url"
                     className="block text-xs font-semibold text-slate-800"
                   >
-                    Official Source URL (https://)
+                    Official Post or Organization URL (https://)
                   </label>
                   <input
                     id="source-url"
@@ -512,6 +571,55 @@ export default function SubmitResourcePage() {
                     className="mt-1 block min-h-11 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-base sm:text-sm"
                   />
                 </div>
+              </div>
+
+              {/* Pop-Up Event Auto-Expiration Block */}
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+                <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-xs font-bold text-amber-950">
+                  <input
+                    type="checkbox"
+                    checked={isEvent}
+                    onChange={(e) => setIsEvent(e.target.checked)}
+                    className="h-4 w-4 rounded"
+                  />
+                  Time-Limited Pop-Up Event (auto-expires from directory after end time)
+                </label>
+
+                {isEvent && (
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="event-starts"
+                        className="block text-xs font-semibold text-amber-950"
+                      >
+                        Starts At
+                      </label>
+                      <input
+                        id="event-starts"
+                        type="datetime-local"
+                        value={eventStartsAt}
+                        onChange={(e) => setEventStartsAt(e.target.value)}
+                        className="mt-1 block min-h-11 w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-base sm:text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="event-ends"
+                        className="block text-xs font-semibold text-amber-950"
+                      >
+                        Auto-Expire After
+                      </label>
+                      <input
+                        id="event-ends"
+                        type="datetime-local"
+                        required={isEvent}
+                        value={eventEndsAt}
+                        onChange={(e) => setEventEndsAt(e.target.value)}
+                        className="mt-1 block min-h-11 w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-base sm:text-sm"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap gap-3 rounded-2xl bg-slate-50 p-3.5">
@@ -566,26 +674,6 @@ export default function SubmitResourcePage() {
                 </div>
               </fieldset>
 
-              <div>
-                <label
-                  htmlFor="raw-text"
-                  className="block text-xs font-semibold text-slate-800"
-                >
-                  Plain-Language Summary & Flyer Details
-                </label>
-                <textarea
-                  id="raw-text"
-                  name="rawText"
-                  rows={4}
-                  maxLength={4000}
-                  required
-                  value={rawText}
-                  onChange={(e) => setRawText(e.target.value)}
-                  placeholder="Paste the flyer details, languages spoken, what to bring, or eligibility notes..."
-                  className="mt-1 block w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base sm:text-sm"
-                />
-              </div>
-
               {errorMessage && (
                 <div
                   role="alert"
@@ -610,7 +698,7 @@ export default function SubmitResourcePage() {
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !rawCaption.trim()}
                 className="inline-flex min-h-12 w-full items-center justify-center rounded-2xl bg-[#0b5d56] px-4 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#084742] disabled:opacity-60"
               >
                 {submitting ? "Posting..." : "Submit Verified Listing for Review"}
@@ -636,20 +724,28 @@ export default function SubmitResourcePage() {
                         <h3 className="text-sm font-bold text-slate-950">
                           {sub.org_name}
                         </h3>
-                        <span
-                          className={
-                            sub.moderation_status === "approved"
-                              ? "rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-900 uppercase"
-                              : sub.moderation_status === "rejected"
-                                ? "rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-900 uppercase"
-                                : "rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-950 uppercase"
-                          }
-                        >
-                          {sub.moderation_status}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {sub.is_event && (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-950">
+                              Pop-Up
+                            </span>
+                          )}
+                          <span
+                            className={
+                              sub.moderation_status === "approved"
+                                ? "rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-900 uppercase"
+                                : sub.moderation_status === "rejected"
+                                  ? "rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-900 uppercase"
+                                  : "rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-950 uppercase"
+                            }
+                          >
+                            {sub.moderation_status}
+                          </span>
+                        </div>
                       </div>
                       <p className="mt-1 text-xs text-slate-600">
                         {sub.city} · {sub.county} · {sub.category}
+                        {sub.source_channel ? ` · ${sub.source_channel}` : ""}
                       </p>
                       <p className="mt-1.5 text-xs text-slate-700 line-clamp-2">
                         {sub.raw_text}
