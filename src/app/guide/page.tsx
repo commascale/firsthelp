@@ -21,7 +21,6 @@ async function GuideLoader({
   const rawLang = params?.lang as LangCode | undefined;
   const initialLang: LangCode =
     rawLang && VALID_LANGS.includes(rawLang) ? rawLang : "en";
-  const bundle = await getCachedHubBundle(initialLang);
   const savedIds = (params?.ids ?? "")
     .split(",")
     .map((n) => Number(n.trim()))
@@ -34,6 +33,35 @@ async function GuideLoader({
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+
+  let bundle = await getCachedHubBundle(initialLang);
+  if (
+    bundle &&
+    (savedIds.length > 0 || initialCounties.length > 0 || initialCities.length > 0)
+  ) {
+    try {
+      const { createClientFromEnv } = await import("@aws-amplifygen3/backend-client-js");
+      const backend = createClientFromEnv();
+      const { data } = await backend.rpc("query_directory_resources", {
+        p_lang: initialLang,
+        p_ids: savedIds.length > 0 ? savedIds : null,
+        p_counties: initialCounties.length > 0 ? initialCounties : null,
+        p_cities: initialCities.length > 0 ? initialCities : null,
+        p_category: params?.cat || null,
+        p_limit: 80,
+        p_offset: 0,
+      });
+      if (data && Array.isArray(data.resources) && data.resources.length > 0) {
+        bundle = {
+          ...bundle,
+          resources: data.resources,
+          translations: data.translations ?? bundle.translations,
+        };
+      }
+    } catch {
+      // Fallback to bootstrap bundle gracefully
+    }
+  }
 
   return (
     <PrintableGuideClient

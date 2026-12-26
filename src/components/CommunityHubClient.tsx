@@ -21,7 +21,9 @@ import {
 import { UI_STRINGS } from "@/lib/i18n";
 import {
   getBackend,
+  type DirectoryQueryResult,
   type HubBundle,
+  type MapPinRow,
   type ResourceRow,
   type ResourceTranslationRow,
   type StarterPathTranslationRow,
@@ -132,6 +134,10 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
   const [bundle, setBundle] = useState<HubBundle | null>(initialBundle);
   const [loading, setLoading] = useState(!initialBundle);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [remoteResult, setRemoteResult] = useState<DirectoryQueryResult | null>(null);
+  const [remoteLimit, setRemoteLimit] = useState(48);
+  const [queryingRemote, setQueryingRemote] = useState(false);
+  const [mapPins, setMapPins] = useState<MapPinRow[] | null>(null);
 
   const [activePathSlug, setActivePathSlug] = useState<string | null>(null);
   const [highlightedResourceId, setHighlightedResourceId] = useState<number | null>(null);
@@ -296,19 +302,50 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     [bundle]
   );
 
-  const resources = useMemo(() => bundle?.resources ?? [], [bundle]);
+  const hasLocationFilter =
+    selectedStates.length > 0 ||
+    selectedCounties.length > 0 ||
+    selectedCities.length > 0;
+
+  const hasActiveFilters =
+    selectedCategory !== "all" ||
+    hasLocationFilter ||
+    onlyNoId ||
+    onlyWalkIn ||
+    onlyFree ||
+    onlyOpenNow ||
+    onlyHudPriority ||
+    onlyEvents ||
+    searchQuery.trim().length > 0;
+
+  const shouldQueryRemote = hasActiveFilters || showAllCards || remoteLimit > 48;
+  const activeRemoteResult = shouldQueryRemote ? remoteResult : null;
+
+  const resources = useMemo(() => {
+    if (activeRemoteResult) return activeRemoteResult.resources;
+    return bundle?.resources ?? [];
+  }, [activeRemoteResult, bundle]);
+
   const starterPaths = useMemo(() => bundle?.starter_paths ?? [], [bundle]);
 
   const translations = useMemo(() => {
     const map: Record<number, ResourceTranslationRow> = {};
-    if (!bundle) return map;
-    for (const row of bundle.translations) {
-      if (row.lang === lang || (!map[row.resource_id] && row.lang === "en")) {
-        map[row.resource_id] = row;
+    if (bundle) {
+      for (const row of bundle.translations) {
+        if (row.lang === lang || (!map[row.resource_id] && row.lang === "en")) {
+          map[row.resource_id] = row;
+        }
+      }
+    }
+    if (activeRemoteResult) {
+      for (const row of activeRemoteResult.translations) {
+        if (row.lang === lang || (!map[row.resource_id] && row.lang === "en")) {
+          map[row.resource_id] = row;
+        }
       }
     }
     return map;
-  }, [bundle, lang]);
+  }, [bundle, activeRemoteResult, lang]);
 
   const pathTranslations = useMemo(() => {
     const map: Record<number, StarterPathTranslationRow> = {};
@@ -345,23 +382,112 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     );
   }, [selectedCategory, searchQuery]);
 
-  const hasLocationFilter =
-    selectedStates.length > 0 ||
-    selectedCounties.length > 0 ||
-    selectedCities.length > 0;
+  // Query all 3,154+ resources directly in Serverless PostgreSQL 17 whenever filters, search, or pagination change
+  useEffect(() => {
+    if (!shouldQueryRemote) return;
 
-  const hasActiveFilters =
-    selectedCategory !== "all" ||
-    hasLocationFilter ||
-    onlyNoId ||
-    onlyWalkIn ||
-    onlyFree ||
-    onlyOpenNow ||
-    onlyHudPriority ||
-    onlyEvents ||
-    searchQuery.trim().length > 0;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setQueryingRemote(true);
+      try {
+        const backend = getBackend();
+        const { data, error } = await backend.rpc("query_directory_resources", {
+          p_lang: lang,
+          p_states: selectedStates.length > 0 ? selectedStates : null,
+          p_counties: selectedCounties.length > 0 ? selectedCounties : null,
+          p_cities: selectedCities.length > 0 ? selectedCities : null,
+          p_category: selectedCategory !== "all" ? selectedCategory : null,
+          p_query: deferredQuery.trim() || null,
+          p_no_id: onlyNoId,
+          p_walk_in: onlyWalkIn,
+          p_free: onlyFree,
+          p_hud: onlyHudPriority,
+          p_events: onlyEvents,
+          p_ids: null,
+          p_limit: remoteLimit,
+          p_offset: 0,
+        });
+        if (!cancelled && !error && data) {
+          setRemoteResult(data as DirectoryQueryResult);
+        }
+      } catch {
+        // Keep existing local view gracefully if offline
+      } finally {
+        if (!cancelled) setQueryingRemote(false);
+      }
+    }, deferredQuery.trim() ? 160 : 20);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [
+    shouldQueryRemote,
+    lang,
+    selectedStates,
+    selectedCounties,
+    selectedCities,
+    selectedCategory,
+    deferredQuery,
+    onlyNoId,
+    onlyWalkIn,
+    onlyFree,
+    onlyHudPriority,
+    onlyEvents,
+    remoteLimit,
+  ]);
+
+  // Stream compact Canvas map pins across ALL 3,005+ US counties whenever Map view is active
+  useEffect(() => {
+    if (viewMode !== "map") return;
+    let cancelled = false;
+    async function loadPins() {
+      try {
+        const backend = getBackend();
+        const { data, error } = await backend.rpc("get_directory_map_pins", {
+          p_states: selectedStates.length > 0 ? selectedStates : null,
+          p_counties: selectedCounties.length > 0 ? selectedCounties : null,
+          p_cities: selectedCities.length > 0 ? selectedCities : null,
+          p_category: selectedCategory !== "all" ? selectedCategory : null,
+          p_query: deferredQuery.trim() || null,
+          p_no_id: onlyNoId,
+          p_walk_in: onlyWalkIn,
+          p_free: onlyFree,
+          p_hud: onlyHudPriority,
+          p_events: onlyEvents,
+        });
+        if (!cancelled && !error && Array.isArray(data)) {
+          setMapPins(data as MapPinRow[]);
+        }
+      } catch {
+        // Fallback to loaded resources if offline
+      }
+    }
+    loadPins();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    viewMode,
+    selectedStates,
+    selectedCounties,
+    selectedCities,
+    selectedCategory,
+    deferredQuery,
+    onlyNoId,
+    onlyWalkIn,
+    onlyFree,
+    onlyHudPriority,
+    onlyEvents,
+  ]);
 
   const filteredResources = useMemo(() => {
+    if (activeRemoteResult) {
+      if (onlyOpenNow && nowTick) {
+        return activeRemoteResult.resources.filter((item) => openStatusMap[item.id]?.isOpen);
+      }
+      return activeRemoteResult.resources;
+    }
     const q = deferredQuery.trim();
     return resources.filter((item) => {
       if (selectedCategory !== "all" && item.category !== selectedCategory) return false;
@@ -391,6 +517,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
       return true;
     });
   }, [
+    activeRemoteResult,
     resources,
     selectedCategory,
     selectedStates,
@@ -408,6 +535,16 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     searchIndex,
     highlightedResourceId,
   ]);
+
+  const totalMatchingCount = useMemo(() => {
+    if (activeRemoteResult) {
+      return onlyOpenNow ? filteredResources.length : activeRemoteResult.total_count;
+    }
+    if (!hasActiveFilters && bundle?.stats?.total_resources) {
+      return bundle.stats.total_resources;
+    }
+    return filteredResources.length;
+  }, [activeRemoteResult, onlyOpenNow, filteredResources.length, hasActiveFilters, bundle]);
 
   const visibleResources = useMemo(() => {
     if (showAllCards || hasActiveFilters || highlightedResourceId !== null) {
@@ -445,6 +582,9 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     setSearchQuery("");
     setActivePathSlug(null);
     setHighlightedResourceId(null);
+    setShowAllCards(false);
+    setRemoteLimit(48);
+    setRemoteResult(null);
   }
 
   function toggleSavedResource(resourceId: number) {
@@ -485,31 +625,66 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     }
   }
 
-  const jumpToResourceCard = useCallback((resourceId: number) => {
-    setViewMode("list");
-    setSelectedCategory("all");
-    setSelectedStates([]);
-    setSelectedCounties([]);
-    setSelectedCities([]);
-    setOnlyNoId(false);
-    setOnlyWalkIn(false);
-    setOnlyFree(false);
-    setOnlyOpenNow(false);
-    setOnlyHudPriority(false);
-    setOnlyEvents(false);
-    setSearchQuery("");
-    setShowAllCards(true);
-    setHighlightedResourceId(resourceId);
-    setExpandedCards((prev) => ({ ...prev, [resourceId]: true }));
-    const id = window.setTimeout(() => {
-      const card = document.getElementById(`resource-card-${resourceId}`);
-      if (card) {
-        card.scrollIntoView({ behavior: "auto", block: "center" });
-        card.focus();
+  const jumpToResourceCard = useCallback(
+    async (resourceId: number) => {
+      setViewMode("list");
+      setSelectedCategory("all");
+      setSelectedStates([]);
+      setSelectedCounties([]);
+      setSelectedCities([]);
+      setOnlyNoId(false);
+      setOnlyWalkIn(false);
+      setOnlyFree(false);
+      setOnlyOpenNow(false);
+      setOnlyHudPriority(false);
+      setOnlyEvents(false);
+      setSearchQuery("");
+      setShowAllCards(true);
+      setHighlightedResourceId(resourceId);
+      setExpandedCards((prev) => ({ ...prev, [resourceId]: true }));
+
+      // Ensure the selected resource (from any of the 3,154 nationwide) is loaded into view
+      const alreadyPresent = (bundle?.resources ?? []).some((r) => r.id === resourceId);
+      if (!alreadyPresent) {
+        try {
+          const backend = getBackend();
+          const { data } = await backend.rpc("query_directory_resources", {
+            p_lang: lang,
+            p_ids: [resourceId],
+            p_limit: 1,
+            p_offset: 0,
+          });
+          const res = data as DirectoryQueryResult | null;
+          if (res && res.resources.length > 0) {
+            setBundle((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    resources: [
+                      res.resources[0],
+                      ...prev.resources.filter((r) => r.id !== resourceId),
+                    ],
+                    translations: [...res.translations, ...prev.translations],
+                  }
+                : prev
+            );
+          }
+        } catch {
+          // Ignore if offline
+        }
       }
-    }, 80);
-    timersRef.current.push(id);
-  }, []);
+
+      const id = window.setTimeout(() => {
+        const card = document.getElementById(`resource-card-${resourceId}`);
+        if (card) {
+          card.scrollIntoView({ behavior: "auto", block: "center" });
+          card.focus();
+        }
+      }, 120);
+      timersRef.current.push(id);
+    },
+    [bundle, lang]
+  );
 
   const handleSelectUniversalHit = useCallback(
     (hit: UniversalSearchHit) => {
@@ -782,7 +957,8 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
               {strings.directoryTitle}
             </h2>
             <span className="text-sm tabular-nums text-slate-500">
-              {filteredResources.length}
+              {totalMatchingCount.toLocaleString()}
+              {queryingRemote ? " …" : ""}
             </span>
           </div>
 
@@ -875,6 +1051,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
           <div className="flex flex-wrap items-center gap-2">
             <LocationFilterPopover
               resources={resources}
+              locationFacets={bundle?.location_facets}
               selectedStates={selectedStates}
               selectedCounties={selectedCounties}
               selectedCities={selectedCities}
@@ -1056,6 +1233,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
           <div className="mt-4">
             <MetroDetroitMap
               resources={filteredResources}
+              mapPins={mapPins}
               translations={translations}
               dir={currentLangMeta.dir}
               callLabel={strings.callAction}
@@ -1367,14 +1545,23 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
               })}
             </div>
 
-            {visibleResources.length < filteredResources.length && (
+            {visibleResources.length < totalMatchingCount && (
               <div className="no-print mt-5 text-center">
                 <button
                   type="button"
-                  onClick={() => setShowAllCards(true)}
-                  className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-medium text-slate-900 transition hover:bg-slate-50"
+                  disabled={queryingRemote}
+                  onClick={() => {
+                    if (!showAllCards) {
+                      setShowAllCards(true);
+                    } else {
+                      setRemoteLimit((prev) => Math.min(prev + 48, 200));
+                    }
+                  }}
+                  className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-medium text-slate-900 transition hover:bg-slate-50 disabled:opacity-60"
                 >
-                  {strings.showMorePrefix} ({filteredResources.length})
+                  {queryingRemote
+                    ? "Loading more..."
+                    : `${strings.showMorePrefix} (${totalMatchingCount.toLocaleString()})`}
                 </button>
               </div>
             )}

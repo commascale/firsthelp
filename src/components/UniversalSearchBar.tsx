@@ -73,7 +73,7 @@ export function UniversalSearchBar({
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (!trimmed || searchIndex) return;
+    if (trimmed.length < 2) return;
 
     let cancelled = false;
     const timer = window.setTimeout(async () => {
@@ -93,20 +93,30 @@ export function UniversalSearchBar({
       } finally {
         if (!cancelled) setSearchingRemote(false);
       }
-    }, 150);
+    }, 140);
 
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [query, lang, searchIndex]);
+  }, [query, lang]);
 
   const activeHits = useMemo(() => {
     if (!hasQuery) return [];
-    return searchIndex ? instantHits : remoteHits;
-  }, [hasQuery, searchIndex, instantHits, remoteHits]);
+    const usableRemote = query.trim().length >= 2 ? remoteHits : [];
+    if (usableRemote.length === 0) return instantHits;
+    const merged: UniversalSearchHit[] = [];
+    const seen = new Set<string>();
+    for (const hit of [...usableRemote, ...instantHits]) {
+      const key = `${hit.entity_type}:${hit.entity_id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(hit);
+    }
+    return merged.slice(0, 18);
+  }, [hasQuery, query, instantHits, remoteHits]);
 
-  const isSearching = hasQuery && !searchIndex && searchingRemote;
+  const isSearching = hasQuery && searchingRemote && activeHits.length === 0;
 
   const grouped = useMemo(() => {
     const paths = activeHits.filter((h) => h.entity_type === "starter_path");

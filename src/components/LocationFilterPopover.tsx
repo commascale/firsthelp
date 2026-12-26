@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ResourceRow } from "@/lib/backend";
+import type { LocationFacetRow, ResourceRow } from "@/lib/backend";
 
 interface LocationFilterPopoverProps {
   resources: ResourceRow[];
+  locationFacets?: LocationFacetRow[];
   selectedStates: string[];
   selectedCounties: string[];
   selectedCities: string[];
@@ -33,6 +34,7 @@ const STATE_NAMES: Record<string, string> = {
 
 export function LocationFilterPopover({
   resources,
+  locationFacets,
   selectedStates,
   selectedCounties,
   selectedCities,
@@ -47,6 +49,16 @@ export function LocationFilterPopover({
   const [countyFilter, setCountyFilter] = useState("");
   const [cityFilter, setCityFilter] = useState("");
   const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const facetSource = useMemo<LocationFacetRow[]>(() => {
+    if (locationFacets && locationFacets.length > 0) return locationFacets;
+    return resources.map((r) => ({
+      s: (r.state || "MI").toUpperCase(),
+      co: r.county,
+      ci: r.city,
+      n: 1,
+    }));
+  }, [locationFacets, resources]);
 
   useEffect(() => {
     function handleOutside(e: PointerEvent) {
@@ -68,47 +80,47 @@ export function LocationFilterPopover({
   const stateOptions = useMemo(() => {
     const counts = new Map<string, number>();
     const q = stateFilter.trim().toLowerCase();
-    for (const r of resources) {
-      const st = (r.state || "MI").toUpperCase();
+    for (const f of facetSource) {
+      const st = f.s.toUpperCase();
       const label = (STATE_NAMES[st] ?? st).toLowerCase();
       if (q && !label.includes(q) && !st.toLowerCase().includes(q)) continue;
-      counts.set(st, (counts.get(st) ?? 0) + 1);
+      counts.set(st, (counts.get(st) ?? 0) + f.n);
     }
     return Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [resources, stateFilter]);
+  }, [facetSource, stateFilter]);
 
   const countyOptions = useMemo(() => {
     const counts = new Map<string, number>();
     const q = countyFilter.trim().toLowerCase();
-    for (const r of resources) {
-      const st = (r.state || "MI").toUpperCase();
+    for (const f of facetSource) {
+      const st = f.s.toUpperCase();
       if (selectedStates.length > 0 && !selectedStates.includes(st)) continue;
-      if (q && !r.county.toLowerCase().includes(q)) continue;
-      counts.set(r.county, (counts.get(r.county) ?? 0) + 1);
+      if (q && !f.co.toLowerCase().includes(q)) continue;
+      counts.set(f.co, (counts.get(f.co) ?? 0) + f.n);
     }
     return Array.from(counts.entries()).sort((a, b) => {
       const aSel = selectedCounties.includes(a[0]) ? 0 : 1;
       const bSel = selectedCounties.includes(b[0]) ? 0 : 1;
       return aSel - bSel || b[1] - a[1] || a[0].localeCompare(b[0]);
     });
-  }, [resources, selectedStates, selectedCounties, countyFilter]);
+  }, [facetSource, selectedStates, selectedCounties, countyFilter]);
 
   const cityOptions = useMemo(() => {
     const counts = new Map<string, number>();
     const q = cityFilter.trim().toLowerCase();
-    for (const r of resources) {
-      const st = (r.state || "MI").toUpperCase();
+    for (const f of facetSource) {
+      const st = f.s.toUpperCase();
       if (selectedStates.length > 0 && !selectedStates.includes(st)) continue;
-      if (selectedCounties.length > 0 && !selectedCounties.includes(r.county)) continue;
-      if (q && !r.city.toLowerCase().includes(q)) continue;
-      counts.set(r.city, (counts.get(r.city) ?? 0) + 1);
+      if (selectedCounties.length > 0 && !selectedCounties.includes(f.co)) continue;
+      if (q && !f.ci.toLowerCase().includes(q)) continue;
+      counts.set(f.ci, (counts.get(f.ci) ?? 0) + f.n);
     }
     return Array.from(counts.entries()).sort((a, b) => {
       const aSel = selectedCities.includes(a[0]) ? 0 : 1;
       const bSel = selectedCities.includes(b[0]) ? 0 : 1;
       return aSel - bSel || b[1] - a[1] || a[0].localeCompare(b[0]);
     });
-  }, [resources, selectedStates, selectedCounties, selectedCities, cityFilter]);
+  }, [facetSource, selectedStates, selectedCounties, selectedCities, cityFilter]);
 
   const activeCount =
     selectedStates.length + selectedCounties.length + selectedCities.length;

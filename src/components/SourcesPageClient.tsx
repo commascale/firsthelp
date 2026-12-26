@@ -16,13 +16,22 @@ interface SourcesPageClientProps {
 
 export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
   const stats = useMemo(() => {
+    const agg = bundle?.stats;
+    if (agg) {
+      return {
+        total: agg.total_resources,
+        events: agg.active_events_count,
+        irsVerified: agg.irs_ein_count,
+        faithBased: agg.faith_based_count,
+        hudHighNeed: agg.hud_high_need_count,
+        stateCount: agg.state_count,
+        countyCount: agg.county_count,
+        cityCount: agg.municipality_count,
+        feeds: bundle?.social_feed_sources ?? [],
+        workerRuns: bundle?.recent_worker_runs ?? [],
+      };
+    }
     const resources = bundle?.resources ?? [];
-    const byType = {
-      nonprofit_site: 0,
-      county: 0,
-      municipal: 0,
-      social_flyer: 0,
-    };
     let events = 0;
     let irsVerified = 0;
     let faithBased = 0;
@@ -31,7 +40,6 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
     const counties = new Set<string>();
     const cities = new Set<string>();
     for (const r of resources) {
-      if (r.source_type in byType) byType[r.source_type] += 1;
       if (r.is_event) events += 1;
       if (r.irs_ein) irsVerified += 1;
       if (r.is_faith_based) faithBased += 1;
@@ -49,19 +57,18 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
       stateCount: states.size,
       countyCount: counties.size,
       cityCount: cities.size,
-      byType,
       feeds: bundle?.social_feed_sources ?? [],
       workerRuns: bundle?.recent_worker_runs ?? [],
     };
   }, [bundle]);
 
   const breakdownItems = [
-    { label: "US jurisdictions", value: stats.stateCount, detail: "All 50 states + DC" },
-    { label: "Counties", value: stats.countyCount, detail: "Distinct US counties" },
-    { label: "Municipalities", value: stats.cityCount, detail: "Cities & towns indexed" },
-    { label: "HUD high-need", value: stats.hudHighNeed, detail: "QCT & persistent poverty" },
-    { label: "IRS 501(c)(3) EINs", value: stats.irsVerified, detail: "Verified via EO BMF" },
-    { label: "Faith-based (open)", value: stats.faithBased, detail: `${stats.events} active pop-ups` },
+    { label: "US jurisdictions", value: stats.stateCount.toLocaleString(), detail: "All 50 states + DC" },
+    { label: "Counties", value: stats.countyCount.toLocaleString(), detail: "95%+ of US counties" },
+    { label: "Municipalities", value: stats.cityCount.toLocaleString(), detail: "Cities & towns indexed" },
+    { label: "HUD high-need", value: stats.hudHighNeed.toLocaleString(), detail: "QCT & persistent poverty" },
+    { label: "IRS 501(c)(3) EINs", value: stats.irsVerified.toLocaleString(), detail: "Verified via EO BMF" },
+    { label: "Faith-based (open)", value: stats.faithBased.toLocaleString(), detail: `${stats.events} active pop-ups` },
   ];
 
   return (

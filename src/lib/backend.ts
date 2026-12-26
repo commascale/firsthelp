@@ -105,7 +105,48 @@ export interface WorkerRunRow {
   created_at: string;
 }
 
+export interface HubDirectoryStats {
+  total_resources: number;
+  state_count: number;
+  county_count: number;
+  municipality_count: number;
+  zip_count: number;
+  hud_high_need_count: number;
+  irs_ein_count: number;
+  faith_based_count: number;
+  active_events_count: number;
+}
+
+export interface LocationFacetRow {
+  s: string; // state
+  co: string; // county
+  ci: string; // city
+  n: number; // count
+}
+
+export interface MapPinRow {
+  id: number;
+  lat: number;
+  lng: number;
+  cat: CategoryCode;
+  city: string;
+  state: string;
+  county: string;
+  name: string;
+  hud: boolean;
+  phone: string | null;
+  addr: string;
+}
+
+export interface DirectoryQueryResult {
+  total_count: number;
+  resources: ResourceRow[];
+  translations: ResourceTranslationRow[];
+}
+
 export interface HubBundle {
+  stats?: HubDirectoryStats;
+  location_facets?: LocationFacetRow[];
   resources: ResourceRow[];
   translations: ResourceTranslationRow[];
   starter_paths: StarterPathRow[];
