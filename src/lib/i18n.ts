@@ -71,6 +71,7 @@ export interface UIStrings {
   copiedNotice: string;
   flagOutdated: string;
   flaggedThanks: string;
+  recentlyReportedNotice: string;
   verifiedLabel: string;
   emptyState: string;
   footerNote: string;
@@ -152,8 +153,9 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     officialSource: "Official Source",
     shareAction: "Share",
     copiedNotice: "Copied!",
-    flagOutdated: "Flag Outdated",
-    flaggedThanks: "Flagged for verifier review — thank you.",
+    flagOutdated: "Report",
+    flaggedThanks: "Report submitted — thank you.",
+    recentlyReportedNotice: "Hours or details recently reported — call ahead to confirm.",
     verifiedLabel: "Verified",
     emptyState: "No verified resources match these filters. Try resetting filters or searching broadly.",
     footerNote:
@@ -234,8 +236,9 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     officialSource: "المصدر الرسمي",
     shareAction: "مشاركة",
     copiedNotice: "تم النسخ!",
-    flagOutdated: "إبلاغ عن تحديث قديم",
+    flagOutdated: "إبلاغ",
     flaggedThanks: "تم إرسال البلاغ للمراجعة — شكراً لك.",
+    recentlyReportedNotice: "تم الإبلاغ مؤخراً عن تغيير في الساعات — يُرجى الاتصال للتأكد.",
     verifiedLabel: "آخر تحقق",
     emptyState: "لا توجد خدمات مطابقة لخيارات البحث الحالية.",
     footerNote:
@@ -316,8 +319,9 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     officialSource: "Fuente Oficial",
     shareAction: "Compartir",
     copiedNotice: "¡Copiado!",
-    flagOutdated: "Reportar Desactualizado",
-    flaggedThanks: "Enviado a revisión — gracias.",
+    flagOutdated: "Reportar",
+    flaggedThanks: "Reporte enviado — gracias.",
+    recentlyReportedNotice: "Horario reportado recientemente — llame antes de ir.",
     verifiedLabel: "Verificado",
     emptyState: "No hay recursos verificados con esos filtros.",
     footerNote:
@@ -398,8 +402,9 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     officialSource: "Zvanični Izvor",
     shareAction: "Podijeli",
     copiedNotice: "Kopirano!",
-    flagOutdated: "Prijavi Zastarjelo",
-    flaggedThanks: "Prijavljeno na provjeru — hvala.",
+    flagOutdated: "Prijavi",
+    flaggedThanks: "Prijava poslana — hvala.",
+    recentlyReportedNotice: "Radno vrijeme nedavno prijavljeno — pozovite prije dolaska.",
     verifiedLabel: "Provjereno",
     emptyState: "Nema provjerenih resursa za odabrane filtere.",
     footerNote:
@@ -480,8 +485,9 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     officialSource: "অফিশিয়াল উৎস",
     shareAction: "শেয়ার",
     copiedNotice: "কপি হয়েছে!",
-    flagOutdated: "পুরোনো তথ্য জানান",
-    flaggedThanks: "যাচাইয়ের জন্য পাঠানো হয়েছে — ধন্যবাদ।",
+    flagOutdated: "রিপোর্ট",
+    flaggedThanks: "রিপোর্ট পাঠানো হয়েছে — ধন্যবাদ।",
+    recentlyReportedNotice: "সময়সূচি পরিবর্তনের রিপোর্ট এসেছে — যাওয়ার আগে কল করে নিশ্চিত হন।",
     verifiedLabel: "যাচাইকৃত",
     emptyState: "বর্তমান ফিল্টারে কোনো যাচাইকৃত সেবা পাওয়া যায়নি।",
     footerNote:

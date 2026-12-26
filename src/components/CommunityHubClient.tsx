@@ -42,6 +42,7 @@ import { AppShell } from "./AppShell";
 import { CommunityCalendarView } from "./CommunityCalendarView";
 import { CrisisBanner } from "./CrisisBanner";
 import { LocationFilterPopover } from "./LocationFilterPopover";
+import { ReportContentInline } from "./ReportContentInline";
 import { UniversalSearchBar } from "./UniversalSearchBar";
 
 const MetroDetroitMap = dynamic(() => import("./MetroDetroitMap"), {
@@ -136,7 +137,8 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
   const [expandedCards, setExpandedCards] = useState<Record<number, boolean>>({});
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [planCopied, setPlanCopied] = useState(false);
-  const [flaggedIds, setFlaggedIds] = useState<Record<number, boolean>>({});
+  const [reportingId, setReportingId] = useState<number | null>(null);
+  const [reportResults, setReportResults] = useState<Record<number, string>>({});
   const [savedIds, setSavedIds] = useState<number[]>([]);
   const [liveStatus, setLiveStatus] = useState("");
   const [nowTick, setNowTick] = useState<Date | null>(null);
@@ -555,23 +557,17 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     }
   }
 
-  async function handleFlagOutdated(resourceId: number) {
-    if (flaggedIds[resourceId]) return;
-    try {
-      const backend = getBackend();
-      const { error } = await backend.from("verification_logs").insert({
-        resource_id: resourceId,
-        action: "flagged_outdated",
-        note: `Flagged anonymously via hub (${lang})`,
-      });
-      if (error) {
-        setLiveStatus("Could not submit report right now.");
-        return;
-      }
-      setFlaggedIds((prev) => ({ ...prev, [resourceId]: true }));
-      setLiveStatus(strings.flaggedThanks);
-    } catch {
-      setLiveStatus("Could not submit report right now.");
+  function handleReportSubmitted(resourceId: number, summary: string, autoPaused: boolean) {
+    setReportingId(null);
+    setReportResults((prev) => ({ ...prev, [resourceId]: summary }));
+    setLiveStatus(summary);
+    if (autoPaused) {
+      // Remove auto-paused listing immediately from local view so safety action is visible at once
+      setBundle((prev) =>
+        prev
+          ? { ...prev, resources: prev.resources.filter((r) => r.id !== resourceId) }
+          : prev
+      );
     }
   }
 
@@ -1023,7 +1019,8 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
             <div className="mt-4 grid gap-3.5 md:grid-cols-2">
               {visibleResources.map((item) => {
                 const tr = translations[item.id];
-                const isFlagged = Boolean(flaggedIds[item.id]);
+                const reportFeedback = reportResults[item.id];
+                const isReporting = reportingId === item.id;
                 const isSaved = savedIds.includes(item.id);
                 const isHighlighted = highlightedResourceId === item.id;
                 const isExpanded = Boolean(expandedCards[item.id]);
@@ -1082,6 +1079,12 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                       <p className="mt-2 text-sm leading-relaxed text-slate-700">
                         {tr?.plain_summary ?? item.hours_summary}
                       </p>
+
+                      {item.recently_reported && (
+                        <p className="mt-2 text-xs font-medium text-amber-800">
+                          {strings.recentlyReportedNotice}
+                        </p>
+                      )}
 
                       <dl className="mt-3 space-y-1 border-t border-slate-100 pt-2.5 text-xs text-slate-700">
                         <div>
@@ -1260,14 +1263,35 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                           </span>
                           <button
                             type="button"
-                            disabled={isFlagged}
-                            onClick={() => handleFlagOutdated(item.id)}
+                            disabled={Boolean(reportFeedback)}
+                            aria-expanded={isReporting}
+                            onClick={() =>
+                              setReportingId(isReporting ? null : item.id)
+                            }
                             className="min-h-8 text-slate-500 hover:text-red-700 hover:underline disabled:text-emerald-700 disabled:no-underline"
                           >
-                            {isFlagged ? strings.flaggedThanks : strings.flagOutdated}
+                            {reportFeedback ? strings.flaggedThanks : strings.flagOutdated}
                           </button>
                         </div>
                       </div>
+
+                      {reportFeedback && (
+                        <p role="status" className="mt-2 text-xs text-emerald-800">
+                          {reportFeedback}
+                        </p>
+                      )}
+
+                      {isReporting && !reportFeedback && (
+                        <ReportContentInline
+                          resourceId={item.id}
+                          orgName={tr?.title ?? item.org_name}
+                          lang={lang}
+                          onSubmitted={(summary, autoPaused) =>
+                            handleReportSubmitted(item.id, summary, autoPaused)
+                          }
+                          onCancel={() => setReportingId(null)}
+                        />
+                      )}
                     </div>
                   </article>
                 );

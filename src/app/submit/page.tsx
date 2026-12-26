@@ -10,6 +10,7 @@ import {
   type VerifierProfileRow,
 } from "@/lib/backend";
 import { parseSocialCaption } from "@/lib/captionParser";
+import { screenSubmissionContent } from "@/lib/autoModerator";
 import {
   formatModerationStatus,
   formatSourceChannel,
@@ -192,6 +193,22 @@ export default function SubmitResourcePage() {
             ? "municipal_url"
             : "manual_entry";
 
+    const screening = screenSubmissionContent({
+      orgName: orgName.trim(),
+      rawText: rawCaption.trim(),
+      address: address.trim(),
+      sourceUrl: sourceUrl.trim(),
+      phone: phone.trim(),
+      category,
+    });
+
+    if (screening.verdict === "quarantined") {
+      setErrorMessage(
+        `Submission blocked by automated safety screening: ${screening.signals.join("; ")}. Community resources must be free and safe.`
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
       const backend = getBackend();
@@ -216,6 +233,9 @@ export default function SubmitResourcePage() {
         languages_spoken: languagesSpoken,
         raw_text: rawCaption.trim(),
         source_url: sourceUrl.trim() || null,
+        auto_mod_score: screening.score,
+        auto_mod_verdict: screening.verdict,
+        auto_mod_signals: screening.signals,
         moderation_status: "pending",
       });
 

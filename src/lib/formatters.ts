@@ -83,6 +83,38 @@ export function formatModerationStatus(
   }
 }
 
+export function formatReportReason(reason: string): string {
+  switch (reason) {
+    case "wrong_hours_or_closed":
+      return "Wrong hours or closed";
+    case "wrong_phone_or_link":
+      return "Wrong phone or broken link";
+    case "confidential_address_exposed":
+      return "Confidential address exposed";
+    case "scam_or_charging_money":
+      return "Scam or charging money";
+    case "harmful_or_inappropriate":
+      return "Harmful or inappropriate content";
+    default:
+      return reason.replace(/_/g, " ");
+  }
+}
+
+export function formatEngineVerdict(verdict: string): string {
+  switch (verdict) {
+    case "auto_paused":
+      return "Auto-paused by engine";
+    case "escalate_priority":
+      return "Priority review";
+    case "watch_verify":
+      return "Watch & verify";
+    case "duplicate_ignored":
+      return "Duplicate ignored";
+    default:
+      return verdict.replace(/_/g, " ");
+  }
+}
+
 /**
  * Strips internal env var / implementation hints from public feed descriptions
  * without mutating database records.

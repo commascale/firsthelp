@@ -13,6 +13,7 @@ export interface ResourceRow {
   lat: number | null;
   lng: number | null;
   is_confidential_location?: boolean;
+  recently_reported?: boolean;
   phone: string | null;
   website_url: string | null;
   source_url: string;
@@ -126,7 +127,33 @@ export interface IngestionSubmissionRow {
   raw_text: string;
   source_url: string | null;
   moderation_status: "pending" | "approved" | "rejected";
+  auto_mod_score?: number;
+  auto_mod_verdict?: "clean" | "needs_attention" | "quarantined";
+  auto_mod_signals?: string[];
   published_resource_id: number | null;
+  created_at: string;
+}
+
+export interface ContentReportRow {
+  id: number;
+  resource_id: number;
+  reason:
+    | "wrong_hours_or_closed"
+    | "wrong_phone_or_link"
+    | "confidential_address_exposed"
+    | "scam_or_charging_money"
+    | "harmful_or_inappropriate";
+  details: string;
+  lang: string;
+  engine_risk_score: number;
+  engine_verdict:
+    | "watch_verify"
+    | "escalate_priority"
+    | "auto_paused"
+    | "duplicate_ignored";
+  engine_signals: string[];
+  url_check_status: number | null;
+  resolution_status: "open" | "dismissed" | "resolved_paused" | "resolved_edited";
   created_at: string;
 }
 

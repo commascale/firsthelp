@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   getBackend,
+  type ContentReportRow,
   type FreshnessRadarData,
   type IngestionSubmissionRow,
   type ResourceRow,
@@ -15,8 +16,10 @@ import { clearCachedBundle } from "@/lib/hubData";
 import {
   cleanPublicFeedDescription,
   formatDetroitDate,
+  formatEngineVerdict,
   formatModerationStatus,
   formatPlatformLabel,
+  formatReportReason,
   formatSourceChannel,
   formatSyncStatus,
 } from "@/lib/formatters";
@@ -90,6 +93,7 @@ export default function VerifyPortalPage() {
   const [resources, setResources] = useState<ResourceRow[]>([]);
   const [socialFeeds, setSocialFeeds] = useState<SocialFeedSourceRow[]>([]);
   const [volunteers, setVolunteers] = useState<VolunteerSignupRow[]>([]);
+  const [contentReports, setContentReports] = useState<ContentReportRow[]>([]);
   const [radar, setRadar] = useState<FreshnessRadarData | null>(null);
 
   const [safetyChecks, setSafetyChecks] = useState<Record<number, SafetyCheckState>>({});
@@ -130,7 +134,7 @@ export default function VerifyPortalPage() {
       backend
         .from("ingestion_submissions")
         .select(
-          "id, submitted_by, input_type, source_channel, org_name, category, city, county, state, address, phone, hours_summary, is_free, no_id_required, walk_in, is_event, event_starts_at, event_ends_at, languages_spoken, raw_text, source_url, moderation_status, published_resource_id, created_at"
+          "id, submitted_by, input_type, source_channel, org_name, category, city, county, state, address, phone, hours_summary, is_free, no_id_required, walk_in, is_event, event_starts_at, event_ends_at, languages_spoken, raw_text, source_url, moderation_status, auto_mod_score, auto_mod_verdict, auto_mod_signals, published_resource_id, created_at"
         )
         .order("created_at", { ascending: false })
         .limit(30),
@@ -166,7 +170,7 @@ export default function VerifyPortalPage() {
     }
 
     if (verifierAllowed) {
-      const [radarRes, volRes] = await Promise.all([
+      const [radarRes, volRes, repRes] = await Promise.all([
         backend.rpc("get_verifier_freshness_radar"),
         backend
           .from("volunteer_signups")
@@ -175,12 +179,24 @@ export default function VerifyPortalPage() {
           )
           .order("created_at", { ascending: false })
           .limit(30),
+        backend
+          .from("content_reports")
+          .select(
+            "id, resource_id, reason, details, lang, engine_risk_score, engine_verdict, engine_signals, url_check_status, resolution_status, created_at"
+          )
+          .eq("resolution_status", "open")
+          .order("engine_risk_score", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(30),
       ]);
       if (!radarRes.error && radarRes.data) {
         setRadar(radarRes.data as FreshnessRadarData);
       }
       if (!volRes.error) {
         setVolunteers((volRes.data ?? []) as VolunteerSignupRow[]);
+      }
+      if (!repRes.error) {
+        setContentReports((repRes.data ?? []) as ContentReportRow[]);
       }
     }
   }, []);
@@ -228,6 +244,7 @@ export default function VerifyPortalPage() {
     setSubmissions([]);
     setResources([]);
     setVolunteers([]);
+    setContentReports([]);
     setRadar(null);
     setEditingId(null);
     setEditDraft(null);
@@ -470,6 +487,37 @@ export default function VerifyPortalPage() {
     }
   }
 
+  async function handleResolveReport(report: ContentReportRow, action: "dismiss" | "pause") {
+    setBusyId(report.id);
+    setPortalMessage(null);
+    setPortalError(null);
+    try {
+      const backend = getBackend();
+      const { error } = await backend.rpc("resolve_content_report", {
+        p_report_id: report.id,
+        p_action: action,
+        p_note:
+          action === "dismiss"
+            ? "Report reviewed & dismissed — listing confirmed accurate"
+            : "Listing paused following auto-moderated content report",
+      });
+      if (error) {
+        setPortalError(error.message || "Could not resolve report.");
+        return;
+      }
+      clearCachedBundle();
+      await revalidateHubCache().catch(() => {});
+      setPortalMessage(
+        action === "dismiss"
+          ? "Report dismissed and listing confirmed live."
+          : "Listing paused and report resolved."
+      );
+      await loadModeratorData(isVerifier);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function handleReject(sub: IngestionSubmissionRow) {
     setBusyId(sub.id);
     setPortalMessage(null);
@@ -655,6 +703,100 @@ export default function VerifyPortalPage() {
               </section>
             )}
 
+            {/* Auto-Moderation Content Reports Queue */}
+            {isVerifier && contentReports.length > 0 && (
+              <section aria-labelledby="reports-heading" className="space-y-2.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 id="reports-heading" className="text-sm font-semibold text-slate-900">
+                    Auto-moderated content reports ({contentReports.length} open)
+                  </h2>
+                  <span className="text-xs text-slate-500">Sorted by engine risk score</span>
+                </div>
+
+                <ul
+                  role="list"
+                  className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white"
+                >
+                  {contentReports.map((rep) => {
+                    const target = resources.find((r) => r.id === rep.resource_id);
+                    const inScope = target
+                      ? canModerateLocally(profile, target.state, target.county)
+                      : true;
+
+                    return (
+                      <li key={rep.id} className="p-4">
+                        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-sm font-semibold text-slate-950">
+                                {target?.org_name ?? `Resource #${rep.resource_id}`}
+                              </h3>
+                              <span
+                                className={
+                                  rep.engine_verdict === "auto_paused"
+                                    ? "rounded-md bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-900"
+                                    : rep.engine_verdict === "escalate_priority"
+                                      ? "rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900"
+                                      : "rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                                }
+                              >
+                                {formatEngineVerdict(rep.engine_verdict)}
+                              </span>
+                              <span className="text-xs tabular-nums text-slate-500">
+                                Risk {rep.engine_risk_score}/100
+                              </span>
+                            </div>
+
+                            <p className="mt-1 text-xs font-medium text-slate-800">
+                              Reason: {formatReportReason(rep.reason)}
+                              {rep.url_check_status !== null
+                                ? ` — Source URL HTTP ${rep.url_check_status}`
+                                : ""}
+                            </p>
+
+                            {rep.details && (
+                              <p className="mt-1 text-xs text-slate-700">{rep.details}</p>
+                            )}
+
+                            {Array.isArray(rep.engine_signals) && rep.engine_signals.length > 0 && (
+                              <p className="mt-1 text-xs text-slate-500">
+                                Engine signals: {rep.engine_signals.join(" · ")}
+                              </p>
+                            )}
+                          </div>
+
+                          {inScope ? (
+                            <div className="flex shrink-0 flex-wrap gap-2">
+                              <button
+                                type="button"
+                                disabled={busyId === rep.id}
+                                onClick={() => handleResolveReport(rep, "dismiss")}
+                                className="inline-flex min-h-9 items-center rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white hover:bg-[#084742] disabled:opacity-50"
+                              >
+                                Dismiss &amp; keep live
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyId === rep.id}
+                                onClick={() => handleResolveReport(rep, "pause")}
+                                className="inline-flex min-h-9 items-center rounded-lg border border-rose-200 bg-rose-50/70 px-3 text-xs font-medium text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+                              >
+                                Pause listing
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-500">
+                              Outside your assigned region
+                            </span>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+
             {/* Moderation Queue (with Region Scoping & Sensitive-Listing Safety Checklist) */}
             <section aria-labelledby="queue-heading">
               <div className="flex items-center justify-between gap-2">
@@ -731,6 +873,16 @@ export default function VerifyPortalPage() {
                             <p className="mt-1.5 text-xs leading-relaxed text-slate-700">
                               {sub.raw_text}
                             </p>
+
+                            {sub.auto_mod_verdict && sub.auto_mod_verdict !== "clean" && (
+                              <p className="mt-1.5 text-xs font-medium text-amber-900">
+                                Auto-screen ({sub.auto_mod_score ?? 0}/100):{" "}
+                                {Array.isArray(sub.auto_mod_signals) &&
+                                sub.auto_mod_signals.length > 0
+                                  ? sub.auto_mod_signals.join("; ")
+                                  : sub.auto_mod_verdict}
+                              </p>
+                            )}
 
                             {/* Safety checklist for pending housing/addiction listings + confidential toggle */}
                             {isVerifier && sub.moderation_status === "pending" && inScope && (
