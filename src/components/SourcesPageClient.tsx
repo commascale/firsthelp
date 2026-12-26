@@ -28,6 +28,8 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
     let faithBased = 0;
     let hudHighNeed = 0;
     const states = new Set<string>();
+    const counties = new Set<string>();
+    const cities = new Set<string>();
     for (const r of resources) {
       if (r.source_type in byType) byType[r.source_type] += 1;
       if (r.is_event) events += 1;
@@ -35,6 +37,8 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
       if (r.is_faith_based) faithBased += 1;
       if (r.hud_need_tier === "high_priority") hudHighNeed += 1;
       if (r.state) states.add(r.state);
+      if (r.state && r.county) counties.add(`${r.state}|${r.county.toLowerCase()}`);
+      if (r.state && r.city) cities.add(`${r.state}|${r.city.toLowerCase()}`);
     }
     return {
       total: resources.length,
@@ -43,6 +47,8 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
       faithBased,
       hudHighNeed,
       stateCount: states.size,
+      countyCount: counties.size,
+      cityCount: cities.size,
       byType,
       feeds: bundle?.social_feed_sources ?? [],
       workerRuns: bundle?.recent_worker_runs ?? [],
@@ -51,10 +57,11 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
 
   const breakdownItems = [
     { label: "US jurisdictions", value: stats.stateCount, detail: "All 50 states + DC" },
+    { label: "Counties", value: stats.countyCount, detail: "Distinct US counties" },
+    { label: "Municipalities", value: stats.cityCount, detail: "Cities & towns indexed" },
     { label: "HUD high-need", value: stats.hudHighNeed, detail: "QCT & persistent poverty" },
     { label: "IRS 501(c)(3) EINs", value: stats.irsVerified, detail: "Verified via EO BMF" },
-    { label: "Faith-based (open)", value: stats.faithBased, detail: "No faith requirement" },
-    { label: "Active pop-ups", value: stats.events, detail: "Auto-expiring drives" },
+    { label: "Faith-based (open)", value: stats.faithBased, detail: `${stats.events} active pop-ups` },
   ];
 
   return (
@@ -83,7 +90,7 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
           <h2 id="live-breakdown-heading" className="text-sm font-semibold text-slate-900">
             Directory composition ({stats.total} services and 4 emergency lines)
           </h2>
-          <dl className="mt-3 grid divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white sm:grid-cols-5 sm:divide-x sm:divide-y-0">
+          <dl className="mt-3 grid divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:grid-cols-6">
             {breakdownItems.map((item) => (
               <div key={item.label} className="p-4">
                 <dt className="text-xs font-medium text-slate-600">{item.label}</dt>

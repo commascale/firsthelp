@@ -17,10 +17,11 @@ async function GuideLoader({
     mode?: string;
   }>;
 }) {
-  const [bundle, params] = await Promise.all([getCachedHubBundle(), searchParams]);
+  const params = await searchParams;
   const rawLang = params?.lang as LangCode | undefined;
   const initialLang: LangCode =
     rawLang && VALID_LANGS.includes(rawLang) ? rawLang : "en";
+  const bundle = await getCachedHubBundle(initialLang);
   const savedIds = (params?.ids ?? "")
     .split(",")
     .map((n) => Number(n.trim()))

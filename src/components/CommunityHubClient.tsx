@@ -262,6 +262,35 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     };
   }, [initialBundle]);
 
+  // Lazy-load additional language translations on demand (keeps initial SSR bundle < 700 KB at 790+ resources)
+  useEffect(() => {
+    if (!bundle || bundle.resources.length === 0) return;
+    const hasLang = bundle.translations.some((t) => t.lang === lang);
+    if (hasLang) return;
+
+    let cancelled = false;
+    async function loadLangTranslations() {
+      try {
+        const backend = getBackend();
+        const { data } = await backend.rpc("get_hub_translations", { p_lang: lang });
+        if (cancelled || !Array.isArray(data) || data.length === 0) return;
+        const incoming = data as ResourceTranslationRow[];
+        setBundle((prev) => {
+          if (!prev || prev.translations.some((t) => t.lang === lang)) return prev;
+          const next = { ...prev, translations: [...prev.translations, ...incoming] };
+          writeCachedBundle(next);
+          return next;
+        });
+      } catch {
+        // Fallback to English translations already present in bundle
+      }
+    }
+    loadLangTranslations();
+    return () => {
+      cancelled = true;
+    };
+  }, [bundle, lang]);
+
   const searchIndex = useMemo(
     () => (bundle ? buildHubSearchIndex(bundle) : null),
     [bundle]

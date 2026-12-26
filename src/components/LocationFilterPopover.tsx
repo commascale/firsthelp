@@ -44,6 +44,7 @@ export function LocationFilterPopover({
 }: LocationFilterPopoverProps) {
   const [open, setOpen] = useState(false);
   const [stateFilter, setStateFilter] = useState("");
+  const [countyFilter, setCountyFilter] = useState("");
   const [cityFilter, setCityFilter] = useState("");
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -78,13 +79,19 @@ export function LocationFilterPopover({
 
   const countyOptions = useMemo(() => {
     const counts = new Map<string, number>();
+    const q = countyFilter.trim().toLowerCase();
     for (const r of resources) {
       const st = (r.state || "MI").toUpperCase();
       if (selectedStates.length > 0 && !selectedStates.includes(st)) continue;
+      if (q && !r.county.toLowerCase().includes(q)) continue;
       counts.set(r.county, (counts.get(r.county) ?? 0) + 1);
     }
-    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, [resources, selectedStates]);
+    return Array.from(counts.entries()).sort((a, b) => {
+      const aSel = selectedCounties.includes(a[0]) ? 0 : 1;
+      const bSel = selectedCounties.includes(b[0]) ? 0 : 1;
+      return aSel - bSel || b[1] - a[1] || a[0].localeCompare(b[0]);
+    });
+  }, [resources, selectedStates, selectedCounties, countyFilter]);
 
   const cityOptions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -96,8 +103,12 @@ export function LocationFilterPopover({
       if (q && !r.city.toLowerCase().includes(q)) continue;
       counts.set(r.city, (counts.get(r.city) ?? 0) + 1);
     }
-    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, [resources, selectedStates, selectedCounties, cityFilter]);
+    return Array.from(counts.entries()).sort((a, b) => {
+      const aSel = selectedCities.includes(a[0]) ? 0 : 1;
+      const bSel = selectedCities.includes(b[0]) ? 0 : 1;
+      return aSel - bSel || b[1] - a[1] || a[0].localeCompare(b[0]);
+    });
+  }, [resources, selectedStates, selectedCounties, selectedCities, cityFilter]);
 
   const activeCount =
     selectedStates.length + selectedCounties.length + selectedCities.length;
@@ -210,30 +221,45 @@ export function LocationFilterPopover({
             {/* County */}
             <div>
               <p className="text-xs font-medium text-slate-500">County ({countyOptions.length})</p>
-              <div className="mt-1.5 max-h-56 space-y-1 overflow-y-auto pe-1">
-                {countyOptions.map(([county, count]) => (
+              <input
+                type="search"
+                value={countyFilter}
+                onChange={(e) => setCountyFilter(e.target.value)}
+                placeholder="Filter county..."
+                aria-label="Filter counties"
+                className="mt-1.5 block min-h-8 w-full rounded-md border border-slate-200 px-2 py-1 text-xs"
+              />
+              <div className="mt-1.5 max-h-48 space-y-1 overflow-y-auto pe-1">
+                {countyOptions.slice(0, 80).map(([county, count]) => (
                   <label
                     key={county}
                     className="flex min-h-8 cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 text-xs text-slate-800 hover:bg-slate-50"
                   >
-                    <span className="flex items-center gap-2">
+                    <span className="flex items-center gap-2 truncate">
                       <input
                         type="checkbox"
                         checked={selectedCounties.includes(county)}
                         onChange={() => toggleItem(selectedCounties, county, onChangeCounties)}
-                        className="h-3.5 w-3.5 rounded"
+                        className="h-3.5 w-3.5 shrink-0 rounded"
                       />
-                      <span>{county}</span>
+                      <span className="truncate">{county}</span>
                     </span>
-                    <span className="tabular-nums text-slate-400">{count}</span>
+                    <span className="shrink-0 tabular-nums text-slate-400">{count}</span>
                   </label>
                 ))}
+                {countyOptions.length > 80 && (
+                  <p className="px-1.5 py-1 text-[11px] text-slate-500">
+                    Showing 80 of {countyOptions.length} — type to filter
+                  </p>
+                )}
               </div>
             </div>
 
             {/* City / Municipality */}
             <div>
-              <p className="text-xs font-medium text-slate-500">City / Municipality</p>
+              <p className="text-xs font-medium text-slate-500">
+                City / Municipality ({cityOptions.length})
+              </p>
               <input
                 type="search"
                 value={cityFilter}
@@ -242,8 +268,8 @@ export function LocationFilterPopover({
                 aria-label="Filter cities"
                 className="mt-1.5 block min-h-8 w-full rounded-md border border-slate-200 px-2 py-1 text-xs"
               />
-              <div className="mt-1.5 max-h-44 space-y-1 overflow-y-auto pe-1">
-                {cityOptions.map(([city, count]) => (
+              <div className="mt-1.5 max-h-48 space-y-1 overflow-y-auto pe-1">
+                {cityOptions.slice(0, 80).map(([city, count]) => (
                   <label
                     key={city}
                     className="flex min-h-8 cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 text-xs text-slate-800 hover:bg-slate-50"
@@ -260,6 +286,11 @@ export function LocationFilterPopover({
                     <span className="shrink-0 tabular-nums text-slate-400">{count}</span>
                   </label>
                 ))}
+                {cityOptions.length > 80 && (
+                  <p className="px-1.5 py-1 text-[11px] text-slate-500">
+                    Showing 80 of {cityOptions.length} — type to filter
+                  </p>
+                )}
                 {cityOptions.length === 0 && (
                   <p className="px-1.5 py-2 text-xs text-slate-500">No matching cities</p>
                 )}

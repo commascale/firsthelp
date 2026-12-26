@@ -63,6 +63,7 @@ export default function MetroDetroitMap({
     const map = L.map(el, {
       center: [39.5, -98.35],
       zoom: 4,
+      preferCanvas: true,
       scrollWheelZoom: false,
     });
 

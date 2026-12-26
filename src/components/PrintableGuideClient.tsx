@@ -83,6 +83,29 @@ export function PrintableGuideClient({
     };
   }, [initialBundle]);
 
+  useEffect(() => {
+    if (!bundle || bundle.resources.length === 0) return;
+    if (bundle.translations.some((t) => t.lang === lang)) return;
+    let cancelled = false;
+    async function loadLang() {
+      try {
+        const backend = getBackend();
+        const { data } = await backend.rpc("get_hub_translations", { p_lang: lang });
+        if (cancelled || !Array.isArray(data) || data.length === 0) return;
+        setBundle((prev) => {
+          if (!prev || prev.translations.some((t) => t.lang === lang)) return prev;
+          return { ...prev, translations: [...prev.translations, ...data] };
+        });
+      } catch {
+        // Fallback gracefully to English
+      }
+    }
+    loadLang();
+    return () => {
+      cancelled = true;
+    };
+  }, [bundle, lang]);
+
   const targetShareUrl = useMemo(() => {
     const origin =
       typeof window !== "undefined"
