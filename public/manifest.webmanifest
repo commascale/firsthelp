@@ -1,0 +1,10 @@
+{
+  "name": "FirstHelp — Multilingual Community Help Hub",
+  "short_name": "FirstHelp",
+  "description": "Free, anonymous, verified local help in Metro Detroit across 5 languages — works offline.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8f7f3",
+  "theme_color": "#0b5d56",
+  "orientation": "portrait-primary"
+}

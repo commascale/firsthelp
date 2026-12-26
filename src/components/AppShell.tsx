@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { APP_CONFIG, LANGUAGES, type LangCode } from "@/lib/config";
 import { UI_STRINGS } from "@/lib/i18n";
 import { clearCachedBundle } from "@/lib/hubData";
+import { clearHelpPlanIds } from "@/lib/helpPlan";
 
 interface AppShellProps {
   lang?: LangCode;
@@ -27,8 +28,15 @@ export function AppShell({
 
   function handleQuickExit() {
     clearCachedBundle();
+    clearHelpPlanIds();
     try {
       window.sessionStorage.clear();
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.controller?.postMessage({ type: "QUICK_EXIT_PURGE" });
+      }
+      if ("caches" in window) {
+        caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
+      }
     } catch {
       // Ignore storage errors
     }
@@ -37,6 +45,7 @@ export function AppShell({
 
   const navItems = [
     { href: "/", label: strings.navHub },
+    { href: "/volunteer", label: strings.navVolunteer },
     { href: "/sources", label: strings.navSources },
     { href: "/submit", label: strings.navSubmit },
     { href: "/verify", label: strings.navVerify },
@@ -149,6 +158,9 @@ export function AppShell({
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>{strings.footerNote}</p>
           <div className="flex items-center gap-4">
+            <Link href="/volunteer" className="text-slate-700 hover:text-[#0b5d56] hover:underline">
+              {strings.navVolunteer}
+            </Link>
             <Link href="/sources" className="text-slate-700 hover:text-[#0b5d56] hover:underline">
               {strings.navSources}
             </Link>
@@ -260,10 +272,10 @@ export function AppShell({
 
           <li>
             <Link
-              href="/verify"
-              aria-current={pathname === "/verify" ? "page" : undefined}
+              href="/volunteer"
+              aria-current={pathname === "/volunteer" ? "page" : undefined}
               className={
-                pathname === "/verify"
+                pathname === "/volunteer"
                   ? "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-[#0b5d56] text-xs font-medium text-[#0b5d56]"
                   : "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-transparent text-xs font-medium text-slate-600"
               }
@@ -276,10 +288,11 @@ export function AppShell({
                 stroke="currentColor"
                 strokeWidth="1.8"
               >
-                <path d="m9 12 2 2 4-4" />
-                <path d="M12 3 4 7v6c0 5 3.5 7.5 8 9 4.5-1.5 8-4 8-9V7l-8-4Z" />
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M19 8v6M16 11h6" />
               </svg>
-              <span>{strings.navVerify}</span>
+              <span>{strings.navVolunteer}</span>
             </Link>
           </li>
         </ul>

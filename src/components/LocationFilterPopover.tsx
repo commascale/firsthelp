@@ -1,0 +1,252 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ResourceRow } from "@/lib/backend";
+
+interface LocationFilterPopoverProps {
+  resources: ResourceRow[];
+  selectedStates: string[];
+  selectedCounties: string[];
+  selectedCities: string[];
+  onChangeStates: (next: string[]) => void;
+  onChangeCounties: (next: string[]) => void;
+  onChangeCities: (next: string[]) => void;
+  onClearLocations: () => void;
+  label?: string;
+}
+
+const STATE_NAMES: Record<string, string> = {
+  MI: "Michigan (MI)",
+  OH: "Ohio (OH)",
+  IL: "Illinois (IL)",
+  IN: "Indiana (IN)",
+};
+
+export function LocationFilterPopover({
+  resources,
+  selectedStates,
+  selectedCounties,
+  selectedCities,
+  onChangeStates,
+  onChangeCounties,
+  onChangeCities,
+  onClearLocations,
+  label = "Location",
+}: LocationFilterPopoverProps) {
+  const [open, setOpen] = useState(false);
+  const [cityFilter, setCityFilter] = useState("");
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    function handleOutside(e: PointerEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    window.addEventListener("pointerdown", handleOutside);
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      window.removeEventListener("pointerdown", handleOutside);
+      window.removeEventListener("keydown", handleKey);
+    };
+  }, []);
+
+  const stateOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const r of resources) {
+      const st = (r.state || "MI").toUpperCase();
+      counts.set(st, (counts.get(st) ?? 0) + 1);
+    }
+    return Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  }, [resources]);
+
+  const countyOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const r of resources) {
+      const st = (r.state || "MI").toUpperCase();
+      if (selectedStates.length > 0 && !selectedStates.includes(st)) continue;
+      counts.set(r.county, (counts.get(r.county) ?? 0) + 1);
+    }
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }, [resources, selectedStates]);
+
+  const cityOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    const q = cityFilter.trim().toLowerCase();
+    for (const r of resources) {
+      const st = (r.state || "MI").toUpperCase();
+      if (selectedStates.length > 0 && !selectedStates.includes(st)) continue;
+      if (selectedCounties.length > 0 && !selectedCounties.includes(r.county)) continue;
+      if (q && !r.city.toLowerCase().includes(q)) continue;
+      counts.set(r.city, (counts.get(r.city) ?? 0) + 1);
+    }
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }, [resources, selectedStates, selectedCounties, cityFilter]);
+
+  const activeCount =
+    selectedStates.length + selectedCounties.length + selectedCities.length;
+
+  const summaryText = useMemo(() => {
+    if (activeCount === 0) return label;
+    if (selectedCities.length > 0) {
+      return selectedCities.length <= 2
+        ? selectedCities.join(", ")
+        : `${selectedCities[0]} +${selectedCities.length - 1} cities`;
+    }
+    if (selectedCounties.length > 0) {
+      return selectedCounties.length <= 2
+        ? selectedCounties.join(", ")
+        : `${selectedCounties.length} counties`;
+    }
+    return selectedStates.join(", ");
+  }, [activeCount, label, selectedCities, selectedCounties, selectedStates]);
+
+  function toggleItem(list: string[], value: string, setter: (next: string[]) => void) {
+    if (list.includes(value)) {
+      setter(list.filter((v) => v !== value));
+    } else {
+      setter([...list, value]);
+    }
+  }
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => setOpen((prev) => !prev)}
+        className={
+          activeCount > 0
+            ? "inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white sm:min-h-8"
+            : "inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50 sm:min-h-8"
+        }
+      >
+        <span>{summaryText}</span>
+        <span aria-hidden="true" className="text-[10px] opacity-80">
+          {open ? "▴" : "▾"}
+        </span>
+      </button>
+
+      {open && (
+        <div
+          role="dialog"
+          aria-label="Filter by state, county, and municipality"
+          className="absolute start-0 top-full z-40 mt-1.5 w-[min(92vw,34rem)] rounded-xl border border-slate-200 bg-white p-4 shadow-lg"
+        >
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <p className="text-xs font-semibold text-slate-900">
+              State, County &amp; City (select multiple)
+            </p>
+            <div className="flex items-center gap-3">
+              {activeCount > 0 && (
+                <button
+                  type="button"
+                  onClick={onClearLocations}
+                  className="text-xs font-medium text-[#0b5d56] hover:underline"
+                >
+                  Clear all
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="text-xs font-medium text-slate-500 hover:text-slate-900"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-3 grid gap-4 sm:grid-cols-3">
+            {/* State */}
+            <div>
+              <p className="text-xs font-medium text-slate-500">State</p>
+              <div className="mt-1.5 space-y-1">
+                {stateOptions.map(([st, count]) => (
+                  <label
+                    key={st}
+                    className="flex min-h-8 cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 text-xs text-slate-800 hover:bg-slate-50"
+                  >
+                    <span className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={selectedStates.includes(st)}
+                        onChange={() => toggleItem(selectedStates, st, onChangeStates)}
+                        className="h-3.5 w-3.5 rounded"
+                      />
+                      <span>{STATE_NAMES[st] ?? st}</span>
+                    </span>
+                    <span className="tabular-nums text-slate-400">{count}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* County */}
+            <div>
+              <p className="text-xs font-medium text-slate-500">County</p>
+              <div className="mt-1.5 space-y-1">
+                {countyOptions.map(([county, count]) => (
+                  <label
+                    key={county}
+                    className="flex min-h-8 cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 text-xs text-slate-800 hover:bg-slate-50"
+                  >
+                    <span className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={selectedCounties.includes(county)}
+                        onChange={() => toggleItem(selectedCounties, county, onChangeCounties)}
+                        className="h-3.5 w-3.5 rounded"
+                      />
+                      <span>{county}</span>
+                    </span>
+                    <span className="tabular-nums text-slate-400">{count}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* City / Municipality */}
+            <div>
+              <p className="text-xs font-medium text-slate-500">City / Municipality</p>
+              <input
+                type="search"
+                value={cityFilter}
+                onChange={(e) => setCityFilter(e.target.value)}
+                placeholder="Filter city..."
+                aria-label="Filter cities"
+                className="mt-1.5 block min-h-8 w-full rounded-md border border-slate-200 px-2 py-1 text-xs"
+              />
+              <div className="mt-1.5 max-h-44 space-y-1 overflow-y-auto pe-1">
+                {cityOptions.map(([city, count]) => (
+                  <label
+                    key={city}
+                    className="flex min-h-8 cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 text-xs text-slate-800 hover:bg-slate-50"
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <input
+                        type="checkbox"
+                        checked={selectedCities.includes(city)}
+                        onChange={() => toggleItem(selectedCities, city, onChangeCities)}
+                        className="h-3.5 w-3.5 shrink-0 rounded"
+                      />
+                      <span className="truncate">{city}</span>
+                    </span>
+                    <span className="shrink-0 tabular-nums text-slate-400">{count}</span>
+                  </label>
+                ))}
+                {cityOptions.length === 0 && (
+                  <p className="px-1.5 py-2 text-xs text-slate-500">No matching cities</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

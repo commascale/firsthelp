@@ -137,6 +137,23 @@ export interface VerifierProfileRow {
   created_at: string;
 }
 
+export interface VolunteerSignupRow {
+  id: number;
+  user_id: string | null;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  roles: string[];
+  languages: string[];
+  counties: string[];
+  cities: string;
+  availability: "weekdays" | "evenings" | "weekends" | "flexible";
+  resource_id: number | null;
+  notes: string;
+  status: "new" | "contacted" | "active" | "archived";
+  created_at: string;
+}
+
 export interface FreshnessRadarData {
   flagged: {
     resource_id: number;

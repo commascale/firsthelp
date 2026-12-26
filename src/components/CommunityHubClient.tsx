@@ -34,9 +34,14 @@ import {
   writeCachedBundle,
 } from "@/lib/hubData";
 import { formatDetroitDate } from "@/lib/formatters";
+import { clearHelpPlanIds, readHelpPlanIds, writeHelpPlanIds } from "@/lib/helpPlan";
+import { evaluateOpenNow } from "@/lib/hoursParser";
+import { downloadEventIcs } from "@/lib/ics";
 import { mapsDirectionUrl, safeExternalUrl, safeTelHref } from "@/lib/urlSafety";
 import { AppShell } from "./AppShell";
+import { CommunityCalendarView } from "./CommunityCalendarView";
 import { CrisisBanner } from "./CrisisBanner";
+import { LocationFilterPopover } from "./LocationFilterPopover";
 import { UniversalSearchBar } from "./UniversalSearchBar";
 
 const MetroDetroitMap = dynamic(() => import("./MetroDetroitMap"), {
@@ -61,7 +66,18 @@ const INITIAL_VISIBLE_CARDS = 16;
 
 const VALID_LANGS = new Set<string>(LANGUAGES.map((l) => l.code));
 const VALID_CATS = new Set<string>(CATEGORY_ORDER);
-const VALID_COUNTIES = new Set<string>(APP_CONFIG.counties);
+
+function parseCsvParam(val: string | null): string[] {
+  if (!val) return [];
+  return Array.from(
+    new Set(
+      val
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    )
+  );
+}
 
 interface CommunityHubClientProps {
   initialBundle?: HubBundle | null;
@@ -76,22 +92,38 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     const v = searchParams.get("lang");
     return v && VALID_LANGS.has(v) ? (v as LangCode) : "en";
   });
-  const [viewMode, setViewMode] = useState<"list" | "map">(() =>
-    searchParams.get("view") === "map" ? "map" : "list"
-  );
+  const [viewMode, setViewMode] = useState<"list" | "map" | "calendar">(() => {
+    const v = searchParams.get("view");
+    if (v === "map" || v === "calendar") return v;
+    return "list";
+  });
   const [selectedCategory, setSelectedCategory] = useState<CategoryCode | "all">(() => {
     const v = searchParams.get("cat");
     return v && VALID_CATS.has(v) ? (v as CategoryCode) : "all";
   });
-  const [selectedCounty, setSelectedCounty] = useState<string>(() => {
-    const v = searchParams.get("county");
-    return v && VALID_COUNTIES.has(v) ? v : "all";
+
+  // Multi-select geographic filters: State -> County -> City/Municipality
+  const [selectedStates, setSelectedStates] = useState<string[]>(() =>
+    parseCsvParam(searchParams.get("states")).map((s) => s.toUpperCase())
+  );
+  const [selectedCounties, setSelectedCounties] = useState<string[]>(() => {
+    const multi = parseCsvParam(searchParams.get("counties"));
+    if (multi.length > 0) return multi;
+    const legacy = searchParams.get("county");
+    return legacy && APP_CONFIG.counties.includes(legacy as (typeof APP_CONFIG.counties)[number])
+      ? [legacy]
+      : [];
   });
+  const [selectedCities, setSelectedCities] = useState<string[]>(() =>
+    parseCsvParam(searchParams.get("cities"))
+  );
+
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get("q") ?? "");
   const deferredQuery = useDeferredValue(searchQuery);
   const [onlyNoId, setOnlyNoId] = useState(() => searchParams.get("noId") === "1");
   const [onlyWalkIn, setOnlyWalkIn] = useState(() => searchParams.get("walkIn") === "1");
   const [onlyFree, setOnlyFree] = useState(() => searchParams.get("free") === "1");
+  const [onlyOpenNow, setOnlyOpenNow] = useState(() => searchParams.get("open") === "1");
   const [onlyEvents, setOnlyEvents] = useState(() => searchParams.get("events") === "1");
   const [showAllCards, setShowAllCards] = useState(false);
 
@@ -103,8 +135,11 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
   const [highlightedResourceId, setHighlightedResourceId] = useState<number | null>(null);
   const [expandedCards, setExpandedCards] = useState<Record<number, boolean>>({});
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [planCopied, setPlanCopied] = useState(false);
   const [flaggedIds, setFlaggedIds] = useState<Record<number, boolean>>({});
+  const [savedIds, setSavedIds] = useState<number[]>([]);
   const [liveStatus, setLiveStatus] = useState("");
+  const [nowTick, setNowTick] = useState<Date | null>(null);
 
   const currentLangMeta = useMemo(
     () => LANGUAGES.find((l) => l.code === lang) ?? LANGUAGES[0],
@@ -112,17 +147,33 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
   );
   const strings = UI_STRINGS[lang];
 
+  // Hydrate anonymous local Help Plan & client clock after mount (avoids SSR hydration mismatch)
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setSavedIds(readHelpPlanIds());
+      setNowTick(new Date());
+    }, 0);
+    const interval = window.setInterval(() => setNowTick(new Date()), 60000);
+    return () => {
+      window.clearTimeout(t);
+      window.clearInterval(interval);
+    };
+  }, []);
+
   // Persist active filters, search, view, and language to URL without polluting browser history
   useEffect(() => {
     const params = new URLSearchParams();
     if (lang !== "en") params.set("lang", lang);
     if (selectedCategory !== "all") params.set("cat", selectedCategory);
-    if (selectedCounty !== "all") params.set("county", selectedCounty);
+    if (selectedStates.length > 0) params.set("states", selectedStates.join(","));
+    if (selectedCounties.length > 0) params.set("counties", selectedCounties.join(","));
+    if (selectedCities.length > 0) params.set("cities", selectedCities.join(","));
     if (searchQuery.trim()) params.set("q", searchQuery.trim());
-    if (viewMode === "map") params.set("view", "map");
+    if (viewMode !== "list") params.set("view", viewMode);
     if (onlyNoId) params.set("noId", "1");
     if (onlyWalkIn) params.set("walkIn", "1");
     if (onlyFree) params.set("free", "1");
+    if (onlyOpenNow) params.set("open", "1");
     if (onlyEvents) params.set("events", "1");
     const qs = params.toString();
     const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
@@ -130,16 +181,18 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
   }, [
     lang,
     selectedCategory,
-    selectedCounty,
+    selectedStates,
+    selectedCounties,
+    selectedCities,
     searchQuery,
     viewMode,
     onlyNoId,
     onlyWalkIn,
     onlyFree,
+    onlyOpenNow,
     onlyEvents,
   ]);
 
-  // Sync <html lang dir> for RTL Arabic and restore LTR cleanly when leaving this route
   useEffect(() => {
     document.documentElement.lang = currentLangMeta.code;
     document.documentElement.dir = currentLangMeta.dir;
@@ -157,7 +210,10 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
   }, []);
 
   useEffect(() => {
-    if (initialBundle) return;
+    if (initialBundle) {
+      writeCachedBundle(initialBundle);
+      return;
+    }
     let cancelled = false;
 
     async function loadClientBundle() {
@@ -231,6 +287,15 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     return map;
   }, [bundle, lang]);
 
+  const openStatusMap = useMemo(() => {
+    const map: Record<number, { isOpen: boolean; label: string }> = {};
+    if (!nowTick) return map;
+    for (const r of resources) {
+      map[r.id] = evaluateOpenNow(r, nowTick);
+    }
+    return map;
+  }, [resources, nowTick]);
+
   const activeStarterPath = useMemo(() => {
     if (!activePathSlug) return null;
     const found = starterPaths.find((p) => p.slug === activePathSlug);
@@ -246,12 +311,18 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     );
   }, [selectedCategory, searchQuery]);
 
+  const hasLocationFilter =
+    selectedStates.length > 0 ||
+    selectedCounties.length > 0 ||
+    selectedCities.length > 0;
+
   const hasActiveFilters =
     selectedCategory !== "all" ||
-    selectedCounty !== "all" ||
+    hasLocationFilter ||
     onlyNoId ||
     onlyWalkIn ||
     onlyFree ||
+    onlyOpenNow ||
     onlyEvents ||
     searchQuery.trim().length > 0;
 
@@ -259,10 +330,22 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     const q = deferredQuery.trim();
     return resources.filter((item) => {
       if (selectedCategory !== "all" && item.category !== selectedCategory) return false;
-      if (selectedCounty !== "all" && item.county !== selectedCounty) return false;
+      if (
+        selectedStates.length > 0 &&
+        !selectedStates.includes((item.state || "MI").toUpperCase())
+      ) {
+        return false;
+      }
+      if (selectedCounties.length > 0 && !selectedCounties.includes(item.county)) {
+        return false;
+      }
+      if (selectedCities.length > 0 && !selectedCities.includes(item.city)) {
+        return false;
+      }
       if (onlyNoId && !item.no_id_required) return false;
       if (onlyWalkIn && !item.walk_in) return false;
       if (onlyFree && !item.is_free) return false;
+      if (onlyOpenNow && nowTick && !openStatusMap[item.id]?.isOpen) return false;
       if (onlyEvents && !item.is_event) return false;
 
       if (q && searchIndex) {
@@ -274,10 +357,15 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
   }, [
     resources,
     selectedCategory,
-    selectedCounty,
+    selectedStates,
+    selectedCounties,
+    selectedCities,
     onlyNoId,
     onlyWalkIn,
     onlyFree,
+    onlyOpenNow,
+    nowTick,
+    openStatusMap,
     onlyEvents,
     deferredQuery,
     searchIndex,
@@ -291,25 +379,84 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     return filteredResources.slice(0, INITIAL_VISIBLE_CARDS);
   }, [filteredResources, showAllCards, hasActiveFilters, highlightedResourceId]);
 
+  const savedResources = useMemo(() => {
+    if (savedIds.length === 0) return [];
+    const byId = new Map(resources.map((r) => [r.id, r]));
+    return savedIds.map((id) => byId.get(id)).filter((r): r is ResourceRow => Boolean(r));
+  }, [resources, savedIds]);
+
+  const guideHref = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set("lang", lang);
+    if (selectedCounties.length > 0) params.set("counties", selectedCounties.join(","));
+    if (selectedCities.length > 0) params.set("cities", selectedCities.join(","));
+    if (selectedCategory !== "all") params.set("cat", selectedCategory);
+    return `/guide?${params.toString()}`;
+  }, [lang, selectedCounties, selectedCities, selectedCategory]);
+
   function resetAllFilters() {
     setSelectedCategory("all");
-    setSelectedCounty("all");
+    setSelectedStates([]);
+    setSelectedCounties([]);
+    setSelectedCities([]);
     setOnlyNoId(false);
     setOnlyWalkIn(false);
     setOnlyFree(false);
+    setOnlyOpenNow(false);
     setOnlyEvents(false);
     setSearchQuery("");
     setActivePathSlug(null);
     setHighlightedResourceId(null);
   }
 
+  function toggleSavedResource(resourceId: number) {
+    setSavedIds((prev) => {
+      const next = prev.includes(resourceId)
+        ? prev.filter((id) => id !== resourceId)
+        : [...prev, resourceId];
+      writeHelpPlanIds(next);
+      return next;
+    });
+  }
+
+  async function handleCopyHelpPlan() {
+    if (savedResources.length === 0) return;
+    const lines = [
+      `${APP_CONFIG.name} — ${APP_CONFIG.regionLabel}`,
+      "",
+      ...savedResources.map((item, idx) => {
+        const tr = translations[item.id];
+        return [
+          `${idx + 1}. ${tr?.title ?? item.org_name}`,
+          item.phone ? `   ${strings.callAction}: ${item.phone}` : "",
+          `   ${item.is_confidential_location ? strings.confidentialNote : item.address}`,
+          `   ${strings.hoursLabel}: ${item.hours_summary}`,
+        ]
+          .filter(Boolean)
+          .join("\n");
+      }),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setPlanCopied(true);
+      setLiveStatus("Saved help plan copied to clipboard.");
+      const id = window.setTimeout(() => setPlanCopied(false), 2500);
+      timersRef.current.push(id);
+    } catch {
+      setLiveStatus("Copy unavailable in this browser.");
+    }
+  }
+
   const jumpToResourceCard = useCallback((resourceId: number) => {
     setViewMode("list");
     setSelectedCategory("all");
-    setSelectedCounty("all");
+    setSelectedStates([]);
+    setSelectedCounties([]);
+    setSelectedCities([]);
     setOnlyNoId(false);
     setOnlyWalkIn(false);
     setOnlyFree(false);
+    setOnlyOpenNow(false);
     setOnlyEvents(false);
     setSearchQuery("");
     setShowAllCards(true);
@@ -332,7 +479,8 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
         setViewMode("list");
         setActivePathSlug(hit.slug);
         setSelectedCategory(cat);
-        setSelectedCounty("all");
+        setSelectedCounties([]);
+        setSelectedCities([]);
         setSearchQuery("");
         setHighlightedResourceId(null);
         document
@@ -342,7 +490,8 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
       }
 
       if (hit.entity_type === "municipality") {
-        setSelectedCounty(hit.county);
+        setSelectedCities([hit.title]);
+        setSelectedCounties([hit.county]);
         setSelectedCategory("all");
         setSearchQuery("");
         setHighlightedResourceId(null);
@@ -437,7 +586,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
         {liveStatus}
       </div>
 
-      {/* Focused Search Header (No decorative gradient box or marketing pills) */}
+      {/* Focused Search Header */}
       <section className="pb-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="max-w-2xl">
@@ -447,10 +596,10 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
             <p className="mt-1 text-sm text-slate-600">{strings.heroSubtitle}</p>
           </div>
           <Link
-            href={`/guide?lang=${lang}`}
+            href={guideHref}
             className="no-print hidden min-h-9 shrink-0 items-center rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-medium text-slate-800 transition hover:bg-slate-50 sm:inline-flex"
           >
-            {strings.printChecklist}
+            {strings.printChecklist} &amp; QR
           </Link>
         </div>
 
@@ -470,7 +619,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
         </div>
       </section>
 
-      {/* Compact Situation Strip (Full-area clickable cards, reveals 3-step checklist on selection) */}
+      {/* Compact Situation Strip */}
       <section className="border-t border-slate-200/80 pt-4" aria-labelledby="starter-paths-heading">
         <div className="flex items-baseline justify-between gap-3">
           <h2
@@ -534,7 +683,6 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
           })}
         </div>
 
-        {/* Expanded 3-step checklist only for the active situation */}
         {activeStarterPath?.tr?.steps_json && activeStarterPath.tr.steps_json.length > 0 && (
           <div className="mt-3 rounded-xl border border-teal-200 bg-white p-4">
             <p className="text-sm font-semibold text-slate-950">
@@ -552,7 +700,45 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
         )}
       </section>
 
-      {/* Verified Directory + Inline Border-Minimal Filters */}
+      {/* Anonymous Saved Help Plan Bar (appears ONLY when user saves >= 1 resource) */}
+      {savedResources.length > 0 && (
+        <section
+          aria-label="My Help Plan"
+          className="no-print mt-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-2.5"
+        >
+          <p className="text-xs font-medium text-teal-950">
+            <strong className="font-semibold tabular-nums">{savedResources.length}</strong>{" "}
+            saved in My Help Plan (private to this device)
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopyHelpPlan}
+              className="inline-flex min-h-8 items-center rounded-lg border border-teal-300 bg-white px-3 text-xs font-medium text-teal-950 hover:bg-teal-50"
+            >
+              {planCopied ? strings.copiedNotice : "Copy for SMS / WhatsApp"}
+            </button>
+            <Link
+              href={`/guide?lang=${lang}&ids=${savedResources.map((r) => r.id).join(",")}`}
+              className="inline-flex min-h-8 items-center rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white hover:bg-[#084742]"
+            >
+              Print 1-page plan
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                setSavedIds([]);
+                clearHelpPlanIds();
+              }}
+              className="inline-flex min-h-8 items-center px-2 text-xs text-slate-600 hover:text-slate-950 hover:underline"
+            >
+              Clear
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Verified Directory + List | Map | Calendar + Multi-Select Filters */}
       <section className="mt-6 border-t border-slate-200/80 pt-5" aria-labelledby="directory-heading">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-baseline gap-2">
@@ -567,9 +753,9 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
             </span>
           </div>
 
-          <div className="no-print flex items-center gap-2">
+          <div className="no-print flex flex-wrap items-center gap-2">
             <Link
-              href={`/guide?lang=${lang}`}
+              href={guideHref}
               className="inline-flex min-h-9 items-center px-2 text-xs font-medium text-slate-600 hover:text-[#0b5d56] hover:underline sm:hidden"
             >
               {strings.printChecklist}
@@ -589,35 +775,30 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
               aria-label="Directory view mode"
               className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5"
             >
-              <button
-                type="button"
-                aria-pressed={viewMode === "list"}
-                onClick={() => setViewMode("list")}
-                className={
-                  viewMode === "list"
-                    ? "min-h-9 rounded-md bg-slate-900 px-3 text-xs font-medium text-white sm:min-h-8"
-                    : "min-h-9 rounded-md px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 sm:min-h-8"
-                }
-              >
-                {strings.listView}
-              </button>
-              <button
-                type="button"
-                aria-pressed={viewMode === "map"}
-                onClick={() => setViewMode("map")}
-                className={
-                  viewMode === "map"
-                    ? "min-h-9 rounded-md bg-slate-900 px-3 text-xs font-medium text-white sm:min-h-8"
-                    : "min-h-9 rounded-md px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 sm:min-h-8"
-                }
-              >
-                {strings.mapView}
-              </button>
+              {(["list", "map", "calendar"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={viewMode === mode}
+                  onClick={() => setViewMode(mode)}
+                  className={
+                    viewMode === mode
+                      ? "min-h-9 rounded-md bg-slate-900 px-3 text-xs font-medium text-white sm:min-h-8"
+                      : "min-h-9 rounded-md px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 sm:min-h-8"
+                  }
+                >
+                  {mode === "list"
+                    ? strings.listView
+                    : mode === "map"
+                      ? strings.mapView
+                      : strings.calendarView}
+                </button>
+              ))}
             </div>
           </div>
         </div>
 
-        {/* Clean Unboxed Filter Controls (Consistent heights, radii, and typography) */}
+        {/* Clean Unboxed Filter Controls */}
         <div className="no-print mt-3 space-y-2.5">
           <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
             <button
@@ -659,22 +840,34 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="county-filter" className="sr-only">
-              {strings.allCounties}
-            </label>
-            <select
-              id="county-filter"
-              value={selectedCounty}
-              onChange={(e) => setSelectedCounty(e.target.value)}
-              className="min-h-10 rounded-lg border border-slate-300 bg-white py-1 ps-3 pe-7 text-xs font-medium text-slate-800 sm:min-h-8"
+            <LocationFilterPopover
+              resources={resources}
+              selectedStates={selectedStates}
+              selectedCounties={selectedCounties}
+              selectedCities={selectedCities}
+              onChangeStates={setSelectedStates}
+              onChangeCounties={setSelectedCounties}
+              onChangeCities={setSelectedCities}
+              onClearLocations={() => {
+                setSelectedStates([]);
+                setSelectedCounties([]);
+                setSelectedCities([]);
+              }}
+              label={strings.allCounties}
+            />
+
+            <button
+              type="button"
+              aria-pressed={onlyOpenNow}
+              onClick={() => setOnlyOpenNow((prev) => !prev)}
+              className={
+                onlyOpenNow
+                  ? "inline-flex min-h-10 items-center rounded-lg bg-emerald-700 px-3 text-xs font-medium text-white sm:min-h-8"
+                  : "inline-flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:min-h-8"
+              }
             >
-              <option value="all">{strings.allCounties}</option>
-              {APP_CONFIG.counties.map((county) => (
-                <option key={county} value={county}>
-                  {county}
-                </option>
-              ))}
-            </select>
+              {strings.filterOpenNow}
+            </button>
 
             <button
               type="button"
@@ -728,9 +921,48 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
               {strings.filterEvents}
             </button>
           </div>
+
+          {/* Active multi-select location chips (shown only when locations are selected) */}
+          {hasLocationFilter && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              {selectedStates.map((st) => (
+                <button
+                  key={`st-${st}`}
+                  type="button"
+                  onClick={() => setSelectedStates((prev) => prev.filter((x) => x !== st))}
+                  className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-xs font-medium text-[#0b5d56] hover:bg-teal-100"
+                >
+                  <span>State: {st}</span>
+                  <span aria-hidden="true">×</span>
+                </button>
+              ))}
+              {selectedCounties.map((c) => (
+                <button
+                  key={`co-${c}`}
+                  type="button"
+                  onClick={() => setSelectedCounties((prev) => prev.filter((x) => x !== c))}
+                  className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-xs font-medium text-[#0b5d56] hover:bg-teal-100"
+                >
+                  <span>{c} County</span>
+                  <span aria-hidden="true">×</span>
+                </button>
+              ))}
+              {selectedCities.map((city) => (
+                <button
+                  key={`ci-${city}`}
+                  type="button"
+                  onClick={() => setSelectedCities((prev) => prev.filter((x) => x !== city))}
+                  className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-xs font-medium text-[#0b5d56] hover:bg-teal-100"
+                >
+                  <span>{city}</span>
+                  <span aria-hidden="true">×</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Loading / Error / Map / Directory List */}
+        {/* Loading / Error / Calendar / Map / List */}
         {loading ? (
           <div className="mt-4 grid gap-3.5 md:grid-cols-2">
             {[1, 2, 3, 4].map((skeleton) => (
@@ -751,6 +983,17 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
           >
             <p className="font-semibold">Unable to load directory</p>
             <p className="mt-1">{loadError}</p>
+          </div>
+        ) : viewMode === "calendar" ? (
+          <div className="mt-4">
+            <CommunityCalendarView
+              resources={filteredResources}
+              translations={translations}
+              lang={lang}
+              selectedCounties={selectedCounties}
+              selectedCities={selectedCities}
+              onSelectResource={jumpToResourceCard}
+            />
           </div>
         ) : filteredResources.length === 0 ? (
           <div className="mt-4 rounded-xl border border-slate-200 bg-white p-8 text-center">
@@ -781,11 +1024,13 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
               {visibleResources.map((item) => {
                 const tr = translations[item.id];
                 const isFlagged = Boolean(flaggedIds[item.id]);
+                const isSaved = savedIds.includes(item.id);
                 const isHighlighted = highlightedResourceId === item.id;
                 const isExpanded = Boolean(expandedCards[item.id]);
                 const safeSrcUrl = safeExternalUrl(item.source_url);
                 const telHref = safeTelHref(item.phone);
                 const isConfidential = Boolean(item.is_confidential_location);
+                const isOpenRightNow = Boolean(openStatusMap[item.id]?.isOpen);
 
                 return (
                   <article
@@ -797,11 +1042,17 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                     }`}
                   >
                     <div>
-                      {/* Calm metadata header: plain location text + exception badge only for Pop-Up Events */}
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-slate-500">
-                          {item.city}, {item.county} County
-                        </span>
+                        <div className="flex items-center gap-2 text-xs">
+                          <span className="font-medium text-slate-500">
+                            {item.city}, {item.county} County
+                          </span>
+                          {isOpenRightNow && (
+                            <span className="font-medium text-emerald-700">
+                              {strings.openNowLabel}
+                            </span>
+                          )}
+                        </div>
                         <div className="flex flex-wrap items-center gap-1.5">
                           {item.is_event && (
                             <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
@@ -832,7 +1083,6 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                         {tr?.plain_summary ?? item.hours_summary}
                       </p>
 
-                      {/* Clean unboxed hours & address (no nested card!) */}
                       <dl className="mt-3 space-y-1 border-t border-slate-100 pt-2.5 text-xs text-slate-700">
                         <div>
                           <dt className="inline font-medium text-slate-900">
@@ -849,7 +1099,6 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                         </div>
                       </dl>
 
-                      {/* Print-only contact & steps */}
                       <div className="mt-2 hidden text-xs text-slate-900 print:block">
                         {item.phone && (
                           <p className="font-semibold">
@@ -955,7 +1204,19 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                       </div>
 
                       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <button
+                            type="button"
+                            aria-pressed={isSaved}
+                            onClick={() => toggleSavedResource(item.id)}
+                            className={
+                              isSaved
+                                ? "inline-flex min-h-8 items-center font-semibold text-[#0b5d56] hover:underline"
+                                : "inline-flex min-h-8 items-center text-slate-600 hover:text-[#0b5d56] hover:underline"
+                            }
+                          >
+                            {isSaved ? strings.savedAction : strings.saveAction}
+                          </button>
                           <a
                             href={safeSrcUrl}
                             target="_blank"
@@ -973,6 +1234,23 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                               ? strings.copiedNotice
                               : strings.shareAction}
                           </button>
+                          {item.is_event && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => downloadEventIcs(item, tr)}
+                                className="inline-flex min-h-8 items-center text-slate-600 hover:text-[#0b5d56] hover:underline"
+                              >
+                                .ics
+                              </button>
+                              <Link
+                                href={`/volunteer?event=${item.id}`}
+                                className="inline-flex min-h-8 items-center text-slate-600 hover:text-[#0b5d56] hover:underline"
+                              >
+                                {strings.navVolunteer}
+                              </Link>
+                            </>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-3">

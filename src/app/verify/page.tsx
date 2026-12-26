@@ -9,6 +9,7 @@ import {
   type ResourceRow,
   type SocialFeedSourceRow,
   type VerifierProfileRow,
+  type VolunteerSignupRow,
 } from "@/lib/backend";
 import { clearCachedBundle } from "@/lib/hubData";
 import {
@@ -46,6 +47,7 @@ export default function VerifyPortalPage() {
   const [submissions, setSubmissions] = useState<IngestionSubmissionRow[]>([]);
   const [resources, setResources] = useState<ResourceRow[]>([]);
   const [socialFeeds, setSocialFeeds] = useState<SocialFeedSourceRow[]>([]);
+  const [volunteers, setVolunteers] = useState<VolunteerSignupRow[]>([]);
   const [radar, setRadar] = useState<FreshnessRadarData | null>(null);
 
   const [portalMessage, setPortalMessage] = useState<string | null>(null);
@@ -99,9 +101,21 @@ export default function VerifyPortalPage() {
     }
 
     if (verifierAllowed) {
-      const radarRes = await backend.rpc("get_verifier_freshness_radar");
+      const [radarRes, volRes] = await Promise.all([
+        backend.rpc("get_verifier_freshness_radar"),
+        backend
+          .from("volunteer_signups")
+          .select(
+            "id, user_id, full_name, email, phone, roles, languages, counties, cities, availability, resource_id, notes, status, created_at"
+          )
+          .order("created_at", { ascending: false })
+          .limit(30),
+      ]);
       if (!radarRes.error && radarRes.data) {
         setRadar(radarRes.data as FreshnessRadarData);
+      }
+      if (!volRes.error) {
+        setVolunteers((volRes.data ?? []) as VolunteerSignupRow[]);
       }
     }
   }, []);
@@ -144,6 +158,7 @@ export default function VerifyPortalPage() {
     setProfile(null);
     setSubmissions([]);
     setResources([]);
+    setVolunteers([]);
     setRadar(null);
     setPortalMessage("Signed out.");
     setPortalError(null);
@@ -250,6 +265,30 @@ export default function VerifyPortalPage() {
       clearCachedBundle();
       await revalidateHubCache().catch(() => {});
       setPortalMessage(`Published "${sub.org_name}" to the live directory.`);
+      await loadModeratorData(isVerifier);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleUpdateVolunteerStatus(
+    volId: number,
+    nextStatus: "contacted" | "active"
+  ) {
+    setBusyId(volId);
+    setPortalMessage(null);
+    setPortalError(null);
+    try {
+      const backend = getBackend();
+      const { error } = await backend
+        .from("volunteer_signups")
+        .update({ status: nextStatus })
+        .eq("id", volId);
+      if (error) {
+        setPortalError(error.message || "Could not update volunteer status.");
+        return;
+      }
+      setPortalMessage(`Updated volunteer status to ${nextStatus}.`);
       await loadModeratorData(isVerifier);
     } finally {
       setBusyId(null);
@@ -573,6 +612,88 @@ export default function VerifyPortalPage() {
                 </ul>
               )}
             </section>
+
+            {/* Volunteer & Translator Sign-Ups (Verifiers Only) */}
+            {isVerifier && (
+              <section aria-labelledby="volunteers-heading">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 id="volunteers-heading" className="text-sm font-semibold text-slate-900">
+                    Volunteer &amp; translator sign-ups ({volunteers.length})
+                  </h2>
+                  <Link
+                    href="/volunteer"
+                    className="text-xs font-medium text-[#0b5d56] hover:underline"
+                  >
+                    Public volunteer form
+                  </Link>
+                </div>
+
+                {volunteers.length === 0 ? (
+                  <p className="mt-2.5 rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
+                    No volunteer sign-ups yet.
+                  </p>
+                ) : (
+                  <ul
+                    role="list"
+                    className="mt-2.5 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white"
+                  >
+                    {volunteers.map((v) => (
+                      <li
+                        key={v.id}
+                        className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-sm font-semibold text-slate-950">
+                              {v.full_name}
+                            </h3>
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 capitalize">
+                              {v.status}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-slate-600">
+                            {v.email}
+                            {v.phone ? ` — ${v.phone}` : ""}
+                          </p>
+                          <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-500">
+                            <span>Roles: {v.roles.join(", ").replace(/_/g, " ")}</span>
+                            <span>Languages: {v.languages.join(", ").toUpperCase()}</span>
+                            <span>Counties: {v.counties.join(", ")}</span>
+                            {v.cities && <span>Cities: {v.cities}</span>}
+                          </div>
+                          {v.notes && (
+                            <p className="mt-1 text-xs text-slate-700">{v.notes}</p>
+                          )}
+                        </div>
+
+                        <div className="flex shrink-0 gap-2">
+                          {v.status === "new" && (
+                            <button
+                              type="button"
+                              disabled={busyId === v.id}
+                              onClick={() => handleUpdateVolunteerStatus(v.id, "contacted")}
+                              className="inline-flex min-h-9 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                            >
+                              Mark contacted
+                            </button>
+                          )}
+                          {v.status !== "active" && (
+                            <button
+                              type="button"
+                              disabled={busyId === v.id}
+                              onClick={() => handleUpdateVolunteerStatus(v.id, "active")}
+                              className="inline-flex min-h-9 items-center rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white hover:bg-[#084742] disabled:opacity-50"
+                            >
+                              Mark active
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
 
             {/* Directory Freshness List */}
             <section aria-labelledby="freshness-heading">

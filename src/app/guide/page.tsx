@@ -8,19 +8,56 @@ const VALID_LANGS: readonly LangCode[] = ["en", "ar", "es", "bs", "bn"];
 async function GuideLoader({
   searchParams,
 }: {
-  searchParams: Promise<{ lang?: string }>;
+  searchParams: Promise<{
+    lang?: string;
+    ids?: string;
+    counties?: string;
+    cities?: string;
+    cat?: string;
+    mode?: string;
+  }>;
 }) {
   const [bundle, params] = await Promise.all([getCachedHubBundle(), searchParams]);
   const rawLang = params?.lang as LangCode | undefined;
   const initialLang: LangCode =
     rawLang && VALID_LANGS.includes(rawLang) ? rawLang : "en";
-  return <PrintableGuideClient initialBundle={bundle} initialLang={initialLang} />;
+  const savedIds = (params?.ids ?? "")
+    .split(",")
+    .map((n) => Number(n.trim()))
+    .filter((n) => Number.isInteger(n) && n > 0);
+  const initialCounties = (params?.counties ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const initialCities = (params?.cities ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  return (
+    <PrintableGuideClient
+      initialBundle={bundle}
+      initialLang={initialLang}
+      initialSavedIds={savedIds}
+      initialCounties={initialCounties}
+      initialCities={initialCities}
+      initialCategory={params?.cat ?? ""}
+      initialMode={params?.mode === "poster" ? "poster" : savedIds.length > 0 ? "plan" : "directory"}
+    />
+  );
 }
 
 export default function PrintableGuidePage({
   searchParams,
 }: {
-  searchParams: Promise<{ lang?: string }>;
+  searchParams: Promise<{
+    lang?: string;
+    ids?: string;
+    counties?: string;
+    cities?: string;
+    cat?: string;
+    mode?: string;
+  }>;
 }) {
   return (
     <Suspense

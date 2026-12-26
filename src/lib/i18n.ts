@@ -14,11 +14,17 @@ export interface UIStrings {
   quickExit: string;
   navHub: string;
   navSearch: string;
+  navVolunteer: string;
   navSubmit: string;
   navVerify: string;
   navSources: string;
   filterEvents: string;
+  filterOpenNow: string;
+  openNowLabel: string;
   popUpBadge: string;
+  calendarView: string;
+  saveAction: string;
+  savedAction: string;
   crisisHeading: string;
   crisisUrgentHeading: string;
   crisisSubtext: string;
@@ -79,11 +85,17 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     quickExit: "Quick Exit",
     navHub: "Hub",
     navSearch: "Search",
+    navVolunteer: "Volunteer",
     navSubmit: "Post",
     navVerify: "Verify",
     navSources: "Sources",
     filterEvents: "Pop-Ups This Week",
+    filterOpenNow: "Open Now",
+    openNowLabel: "Open now",
     popUpBadge: "Pop-Up Event",
+    calendarView: "Calendar",
+    saveAction: "Save",
+    savedAction: "Saved",
     crisisHeading: "Need urgent help now?",
     crisisUrgentHeading: "Immediate 24/7 Emergency & Crisis Support",
     crisisSubtext: "Free, confidential, available right now — no account or ID needed.",
@@ -155,11 +167,17 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     quickExit: "خروج سريع",
     navHub: "الرئيسية",
     navSearch: "بحث",
+    navVolunteer: "تطوّع",
     navSubmit: "نشر",
     navVerify: "تحقق",
     navSources: "المصادر",
     filterEvents: "فعاليات هذا الأسبوع",
+    filterOpenNow: "مفتوح الآن",
+    openNowLabel: "مفتوح الآن",
     popUpBadge: "فعالية مؤقتة",
+    calendarView: "التقويم",
+    saveAction: "حفظ",
+    savedAction: "محفوظ",
     crisisHeading: "هل تحتاج مساعدة طارئة الآن؟",
     crisisUrgentHeading: "دعم الطوارئ والأزمات الفوري على مدار الساعة 24/7",
     crisisSubtext: "مجاني وسري ومتاح فوراً — دون حساب أو هوية.",
@@ -231,11 +249,17 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     quickExit: "Salida Rápida",
     navHub: "Inicio",
     navSearch: "Buscar",
+    navVolunteer: "Voluntariado",
     navSubmit: "Publicar",
     navVerify: "Verificar",
     navSources: "Fuentes",
     filterEvents: "Eventos Esta Semana",
+    filterOpenNow: "Abierto Ahora",
+    openNowLabel: "Abierto ahora",
     popUpBadge: "Evento Temporal",
+    calendarView: "Calendario",
+    saveAction: "Guardar",
+    savedAction: "Guardado",
     crisisHeading: "¿Necesita ayuda urgente ahora?",
     crisisUrgentHeading: "Apoyo Inmediato de Emergencia y Crisis 24/7",
     crisisSubtext: "Gratis, confidencial y disponible ahora — sin cuenta ni identificación.",
@@ -307,11 +331,17 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     quickExit: "Brzi Izlaz",
     navHub: "Početna",
     navSearch: "Pretraga",
+    navVolunteer: "Volontiraj",
     navSubmit: "Objavi",
     navVerify: "Provjera",
     navSources: "Izvori",
     filterEvents: "Događaji Ove Sedmice",
+    filterOpenNow: "Otvoreno Sada",
+    openNowLabel: "Otvoreno sada",
     popUpBadge: "Privremeni Događaj",
+    calendarView: "Kalendar",
+    saveAction: "Sačuvaj",
+    savedAction: "Sačuvano",
     crisisHeading: "Treba li vam hitna pomoć sada?",
     crisisUrgentHeading: "Hitna 24/7 Pomoć i Krizna Podrška",
     crisisSubtext: "Besplatno, povjerljivo i dostupno odmah — bez naloga i lične karte.",
@@ -383,11 +413,17 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     quickExit: "দ্রুত বের হন",
     navHub: "হোম",
     navSearch: "খুঁজুন",
+    navVolunteer: "স্বেচ্ছাসেবক",
     navSubmit: "পোস্ট",
     navVerify: "যাচাই",
     navSources: "উৎস",
     filterEvents: "এই সপ্তাহের ইভেন্ট",
+    filterOpenNow: "এখন খোলা",
+    openNowLabel: "এখন খোলা",
     popUpBadge: "পপ-আপ ইভেন্ট",
+    calendarView: "ক্যালেন্ডার",
+    saveAction: "সংরক্ষণ",
+    savedAction: "সংরক্ষিত",
     crisisHeading: "এখনই জরুরি সহায়তা প্রয়োজন?",
     crisisUrgentHeading: "তাৎক্ষণিক ২৪/৭ জরুরি ও সংকট সহায়তা",
     crisisSubtext: "বিনামূল্যে ও গোপনীয় — কোনো অ্যাকাউন্ট বা পরিচয়পত্র লাগবে না।",
