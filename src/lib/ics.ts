@@ -63,7 +63,7 @@ function buildEventBlock(
 export function generateIcsCalendar(
   events: ResourceRow[],
   translations: Record<number, ResourceTranslationRow> = {},
-  calendarName = `${APP_CONFIG.name} — Metro Detroit Community Events`
+  calendarName = `${APP_CONFIG.name} — Community Events`
 ): string {
   const header = [
     "BEGIN:VCALENDAR",

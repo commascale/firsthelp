@@ -134,7 +134,7 @@ export function VolunteerSignupClient({ bundle }: VolunteerSignupClientProps) {
             Volunteer &amp; translate
           </h1>
           <p className="mt-1.5 text-sm text-slate-600">
-            Help keep Metro Detroit hours accurate, translate neighborhood flyers, or
+            Help keep local hours accurate, translate neighborhood flyers, or
             support weekly pop-up drives. No account needed to sign up.
           </p>
         </header>
@@ -152,7 +152,7 @@ export function VolunteerSignupClient({ bundle }: VolunteerSignupClientProps) {
               Thank you for signing up
             </h2>
             <p className="mt-1.5 text-sm text-slate-600">
-              Your details have been saved privately for our local Metro Detroit
+              Your details have been saved privately for our local
               coordinators. We never share volunteer contact information publicly.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">

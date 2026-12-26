@@ -40,7 +40,7 @@ export async function GET(request: Request) {
       ? citiesParam.join(", ")
       : countiesParam.length > 0
         ? countiesParam.join(", ")
-        : "Metro Detroit";
+        : "All Areas";
 
   const ics = generateIcsCalendar(
     filtered,

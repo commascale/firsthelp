@@ -457,7 +457,7 @@ export default function SubmitResourcePage() {
                           {c} County
                         </option>
                       ))}
-                      <option value="Other">Outside Metro Detroit</option>
+                      <option value="Other">Other county</option>
                     </select>
                   </div>
                 </div>

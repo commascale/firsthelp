@@ -125,7 +125,7 @@ export function CommunityCalendarView({
               Upcoming community drives &amp; clinics ({events.length})
             </h3>
             <p className="text-xs text-slate-500">
-              Auto-expiring pop-up schedules in Detroit local time.
+              Auto-expiring pop-up schedules in local time.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

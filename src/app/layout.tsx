@@ -33,12 +33,12 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: `${APP_CONFIG.name} — Multilingual Community Help Hub`,
   description:
-    "Anonymous, multilingual, verified local help in Metro Detroit (Wayne, Oakland & Macomb) for newcomers, free food pantries, addiction recovery, shelter, free health clinics, and legal aid.",
+    "Anonymous, multilingual, verified local help for newcomers, free food pantries, addiction recovery, shelter, free health clinics, and legal aid.",
   manifest: "/manifest.webmanifest",
   openGraph: {
     title: `${APP_CONFIG.name} — Multilingual Community Help Hub`,
     description:
-      "Free, verified local resources across Metro Detroit in English, Arabic (RTL), Spanish, Bosnian, and Bengali — no login required.",
+      "Free, verified local resources in English, Arabic (RTL), Spanish, Bosnian, and Bengali — no login required.",
     type: "website",
   },
 };

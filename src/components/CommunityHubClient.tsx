@@ -48,7 +48,7 @@ const MetroDetroitMap = dynamic(() => import("./MetroDetroitMap"), {
   ssr: false,
   loading: () => (
     <div className="flex h-[58dvh] min-h-[360px] items-center justify-center rounded-xl border border-slate-200 bg-white text-sm text-slate-600">
-      Loading Metro Detroit map...
+      Loading interactive map...
     </div>
   ),
 });

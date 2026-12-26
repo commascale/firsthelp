@@ -40,7 +40,7 @@ export function OfflineStatus() {
       aria-live="polite"
       className="no-print border-b border-slate-300 bg-slate-900 px-4 py-1.5 text-center text-xs font-medium text-white"
     >
-      Offline mode — showing saved Metro Detroit directory and emergency numbers.
+      Offline mode — showing saved local directory and emergency numbers.
     </div>
   );
 }

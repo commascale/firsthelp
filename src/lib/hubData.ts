@@ -198,7 +198,7 @@ export function searchHubIndex(
         category: sp.category,
         title,
         subtitle: pref?.subtitle ?? "",
-        city: "Metro Detroit",
+        city: "All Areas",
         county: "Regional",
         match_hint: "Starter Path",
         rank: title.toLowerCase().includes(q) ? 100 : 88,

@@ -205,7 +205,7 @@ export default function MetroDetroitMap({
     <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
       <div
         ref={containerRef}
-        aria-label="Interactive Metro Detroit community services map"
+        aria-label="Interactive community services map"
         className="h-[58dvh] min-h-[360px] w-full"
       />
       {mappableResources.length === 0 && (

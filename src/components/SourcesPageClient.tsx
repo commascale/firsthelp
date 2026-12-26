@@ -52,7 +52,7 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
               Data sources and verification
             </h1>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-              Every listing in Metro Detroit is traced to an official government agency,
+              Every listing is traced to an official government agency,
               verified nonprofit website, or human-reviewed community flyer.
             </p>
           </div>

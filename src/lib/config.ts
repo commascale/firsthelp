@@ -2,7 +2,7 @@ export const APP_CONFIG = {
   /** Single brand name constant — swap here once final name is locked */
   name: "FirstHelp",
   slug: "firsthelp",
-  regionLabel: "Metro Detroit & Southeast Michigan",
+  regionLabel: "Community Help Directory",
   counties: ["Wayne", "Oakland", "Macomb"] as const,
 } as const;
 
