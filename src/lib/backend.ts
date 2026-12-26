@@ -90,6 +90,21 @@ export interface SocialFeedSourceRow {
   items_imported: number;
 }
 
+export interface WorkerRunRow {
+  id: number;
+  trigger_source: "cron_schedule" | "manual_verifier" | "cli_worker";
+  jobs_run: string[];
+  feeds_scanned: number;
+  posts_queued: number;
+  links_checked: number;
+  broken_links_found: number;
+  irs_candidates_queued: number;
+  status: "ok" | "partial" | "error";
+  summary: string;
+  duration_ms: number;
+  created_at: string;
+}
+
 export interface HubBundle {
   resources: ResourceRow[];
   translations: ResourceTranslationRow[];
@@ -97,6 +112,7 @@ export interface HubBundle {
   starter_path_translations: StarterPathTranslationRow[];
   municipalities: MunicipalityRow[];
   social_feed_sources?: SocialFeedSourceRow[];
+  recent_worker_runs?: WorkerRunRow[];
 }
 
 export type SourceChannel =

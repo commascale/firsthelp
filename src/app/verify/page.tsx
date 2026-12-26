@@ -11,6 +11,7 @@ import {
   type SocialFeedSourceRow,
   type VerifierProfileRow,
   type VolunteerSignupRow,
+  type WorkerRunRow,
 } from "@/lib/backend";
 import { clearCachedBundle } from "@/lib/hubData";
 import {
@@ -94,7 +95,9 @@ export default function VerifyPortalPage() {
   const [socialFeeds, setSocialFeeds] = useState<SocialFeedSourceRow[]>([]);
   const [volunteers, setVolunteers] = useState<VolunteerSignupRow[]>([]);
   const [contentReports, setContentReports] = useState<ContentReportRow[]>([]);
+  const [workerRuns, setWorkerRuns] = useState<WorkerRunRow[]>([]);
   const [radar, setRadar] = useState<FreshnessRadarData | null>(null);
+  const [runningWorker, setRunningWorker] = useState(false);
 
   const [safetyChecks, setSafetyChecks] = useState<Record<number, SafetyCheckState>>({});
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -170,7 +173,7 @@ export default function VerifyPortalPage() {
     }
 
     if (verifierAllowed) {
-      const [radarRes, volRes, repRes] = await Promise.all([
+      const [radarRes, volRes, repRes, wrkRes] = await Promise.all([
         backend.rpc("get_verifier_freshness_radar"),
         backend
           .from("volunteer_signups")
@@ -188,6 +191,13 @@ export default function VerifyPortalPage() {
           .order("engine_risk_score", { ascending: false })
           .order("created_at", { ascending: false })
           .limit(30),
+        backend
+          .from("worker_runs")
+          .select(
+            "id, trigger_source, jobs_run, feeds_scanned, posts_queued, links_checked, broken_links_found, irs_candidates_queued, status, summary, duration_ms, created_at"
+          )
+          .order("created_at", { ascending: false })
+          .limit(5),
       ]);
       if (!radarRes.error && radarRes.data) {
         setRadar(radarRes.data as FreshnessRadarData);
@@ -197,6 +207,9 @@ export default function VerifyPortalPage() {
       }
       if (!repRes.error) {
         setContentReports((repRes.data ?? []) as ContentReportRow[]);
+      }
+      if (!wrkRes.error) {
+        setWorkerRuns((wrkRes.data ?? []) as WorkerRunRow[]);
       }
     }
   }, []);
@@ -245,11 +258,53 @@ export default function VerifyPortalPage() {
     setResources([]);
     setVolunteers([]);
     setContentReports([]);
+    setWorkerRuns([]);
     setRadar(null);
     setEditingId(null);
     setEditDraft(null);
     setPortalMessage("Signed out.");
     setPortalError(null);
+  }
+
+  async function handleRunIngestionWorker() {
+    setRunningWorker(true);
+    setPortalMessage(null);
+    setPortalError(null);
+    try {
+      const backend = getBackend();
+      const { data } = await backend.auth.getSession();
+      const accessToken = data?.session?.access_token;
+      if (!accessToken) {
+        setPortalError("Session expired. Please sign in again.");
+        return;
+      }
+
+      const res = await fetch("/api/workers/ingest", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ jobs: ["feeds", "links", "irs_hud"] }),
+      });
+
+      const payload = (await res.json().catch(() => ({}))) as {
+        summary?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setPortalError(payload.error || `Worker failed (HTTP ${res.status}).`);
+        return;
+      }
+
+      clearCachedBundle();
+      setPortalMessage(`Worker sweep complete: ${payload.summary ?? "OK"}`);
+      await loadModeratorData(isVerifier);
+    } catch (err) {
+      setPortalError(err instanceof Error ? err.message : "Worker execution error.");
+    } finally {
+      setRunningWorker(false);
+    }
   }
 
   async function handleSyncSocialFeed(feed: SocialFeedSourceRow) {
@@ -977,22 +1032,44 @@ export default function VerifyPortalPage() {
               )}
             </section>
 
-            {/* Connected Social & Civic Feeds */}
+            {/* Connected Social & Civic Feeds + Autonomous Worker Sweep */}
             <section aria-labelledby="social-feeds-heading">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2
                   id="social-feeds-heading"
                   className="text-sm font-semibold text-slate-900"
                 >
                   Connected social and civic feeds ({socialFeeds.length})
                 </h2>
-                <Link
-                  href="/sources"
-                  className="text-xs font-medium text-[#0b5d56] hover:underline"
-                >
-                  Public sources page
-                </Link>
+                <div className="flex items-center gap-3">
+                  {isVerifier && (
+                    <button
+                      type="button"
+                      disabled={runningWorker}
+                      onClick={handleRunIngestionWorker}
+                      className="inline-flex min-h-9 items-center rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white hover:bg-[#084742] disabled:opacity-50"
+                    >
+                      {runningWorker ? "Running worker..." : "Run worker sweep"}
+                    </button>
+                  )}
+                  <Link
+                    href="/sources"
+                    className="text-xs font-medium text-[#0b5d56] hover:underline"
+                  >
+                    Public sources page
+                  </Link>
+                </div>
               </div>
+
+              {workerRuns.length > 0 && (
+                <div className="mt-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-700">
+                  <span className="font-semibold text-slate-950">Latest worker sweep:</span>{" "}
+                  {workerRuns[0].summary}{" "}
+                  <span className="text-slate-500">
+                    ({formatDetroitDate(workerRuns[0].created_at)}, {workerRuns[0].duration_ms}ms)
+                  </span>
+                </div>
+              )}
 
               <ul
                 role="list"

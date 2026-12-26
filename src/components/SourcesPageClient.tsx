@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import type { HubBundle } from "@/lib/backend";
 import {
   cleanPublicFeedDescription,
+  formatDetroitDate,
   formatPlatformLabel,
 } from "@/lib/formatters";
 import { AppShell } from "./AppShell";
@@ -44,6 +45,7 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
       stateCount: states.size,
       byType,
       feeds: bundle?.social_feed_sources ?? [],
+      workerRuns: bundle?.recent_worker_runs ?? [],
     };
   }, [bundle]);
 
@@ -119,6 +121,39 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
             ))}
           </ul>
         </section>
+
+        {/* Recent Automated Worker Sweeps */}
+        {stats.workerRuns.length > 0 && (
+          <section aria-labelledby="worker-runs-heading">
+            <h2 id="worker-runs-heading" className="text-sm font-semibold text-slate-900">
+              Recent autonomous ingestion &amp; link-health sweeps
+            </h2>
+            <ul
+              role="list"
+              className="mt-3 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white"
+            >
+              {stats.workerRuns.map((run) => (
+                <li
+                  key={run.id}
+                  className="flex flex-col justify-between gap-1.5 p-4 sm:flex-row sm:items-center sm:px-5"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-slate-950">{run.summary}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Jobs: {run.jobs_run.join(", ")} · {run.duration_ms}ms
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2 text-xs text-slate-500">
+                    <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 capitalize">
+                      {run.status}
+                    </span>
+                    <span>{formatDetroitDate(run.created_at)}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {/* Verification Schedule & Privacy Safeguards */}
         <section aria-labelledby="cadence-heading">
