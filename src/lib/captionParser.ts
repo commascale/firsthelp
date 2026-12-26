@@ -46,19 +46,19 @@ const CATEGORY_KEYWORDS: { category: CategoryCode; words: string[] }[] = [
   },
   {
     category: "food",
-    words: ["food", "pantry", "groceries", "produce", "halal", "meal", "soup kitchen", "wic", "formula", "box", "طعام", "غذاء", "alimentos", "hrana", "খাবার"],
+    words: ["food", "pantry", "groceries", "produce", "halal", "meal", "soup kitchen", "wic", "snap", "hunger", "nutrition", "food bank", "formula", "box", "طعام", "غذاء", "alimentos", "hrana", "খাবার"],
   },
   {
     category: "housing",
-    words: ["shelter", "warming", "housing", "rent", "eviction", "utility", "shutoff", "dte", "heat", "homeless", "مأوى", "refugio", "sklonište", "আশ্রয়"],
+    words: ["shelter", "warming", "housing", "rent", "eviction", "utility", "shutoff", "dte", "heat", "homeless", "voucher", "hud", "homeownership", "mortgage", "مأوى", "refugio", "sklonište", "আশ্রয়"],
   },
   {
     category: "health",
-    words: ["clinic", "doctor", "dental", "pharmacy", "vaccine", "medical", "prenatal", "health", "عيادة", "clínica", "klinika", "ক্লিনিক"],
+    words: ["clinic", "doctor", "dental", "pharmacy", "vaccine", "medical", "prenatal", "health", "medicaid", "mental health", "عيادة", "clínica", "klinika", "ক্লিনিক"],
   },
   {
     category: "legal",
-    words: ["legal", "attorney", "lawyer", "court", "asylum", "immigration law", "expungement", "tenant", "قانون", "abogado", "advokat", "আইনি"],
+    words: ["legal", "attorney", "lawyer", "court", "asylum", "immigration law", "expungement", "tenant", "rights", "قانون", "abogado", "advokat", "আইনি"],
   },
   {
     category: "newcomer",

@@ -246,25 +246,42 @@ export async function POST(request: Request) {
   const matched = rawPosts.filter((p) => isCommunityHelpSignal(p.text));
   let imported = 0;
 
+  const existingRes = await fetch(
+    `${backendUrl}/rest/ingestion_submissions?select=external_post_id&external_post_id=not.is.null`,
+    {
+      headers: { apikey: publishableKey, authorization: authHeader },
+      cache: "no-store",
+    }
+  );
+  const existingIds = new Set(
+    (((await existingRes.json().catch(() => [])) as { external_post_id: string }[]) ?? []).map(
+      (r) => r.external_post_id
+    )
+  );
+
   for (const post of matched.slice(0, 6)) {
+    if (existingIds.has(post.externalId)) continue;
     const parsed = parseSocialCaption(post.text);
+    const rawUrl = (post.url || parsed.sourceUrl || "").trim();
+    const safeUrl = /^https?:\/\/[^\s@]+$/.test(rawUrl) ? rawUrl : null;
+
     const insRes = await fetch(`${backendUrl}/rest/ingestion_submissions`, {
       method: "POST",
       headers: {
         apikey: publishableKey,
         authorization: authHeader,
         "content-type": "application/json",
-        prefer: "resolution=ignore-duplicates",
       },
       body: JSON.stringify({
         submitted_by: caller.user_id,
         input_type: "social_post",
         source_channel: post.channel,
         external_post_id: post.externalId,
-        org_name: parsed.orgName,
+        org_name: parsed.orgName.slice(0, 180),
         category: parsed.category || feed.default_category,
         city: parsed.city,
         county: feed.county === "Regional" ? parsed.county : feed.county,
+        state: "MI",
         address: parsed.address || `${parsed.city}, MI`,
         phone: parsed.phone || null,
         hours_summary: parsed.hoursSummary || "See synced social post for exact hours",
@@ -276,11 +293,14 @@ export async function POST(request: Request) {
         event_ends_at: parsed.eventEndsAt ? new Date(parsed.eventEndsAt).toISOString() : null,
         languages_spoken: parsed.languagesSpoken,
         raw_text: post.text.slice(0, 3900),
-        source_url: post.url || parsed.sourceUrl || null,
+        source_url: safeUrl,
         moderation_status: "pending",
       }),
     });
-    if (insRes.ok) imported += 1;
+    if (insRes.ok) {
+      existingIds.add(post.externalId);
+      imported += 1;
+    }
   }
 
   // 5. Record sync timestamp & status on social_feed_sources

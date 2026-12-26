@@ -88,6 +88,31 @@ function isSafePublicHttpsUrl(rawUrl: string): boolean {
   }
 }
 
+function sanitizeDbSourceUrl(rawUrl: string | null | undefined): string | null {
+  if (!rawUrl) return null;
+  const trimmed = rawUrl.trim();
+  return /^https?:\/\/[^\s@]+$/.test(trimmed) ? trimmed : null;
+}
+
+function inferFeedDefaultLocation(feed: SocialFeedSourceRow): {
+  city: string;
+  county: string;
+  state: string;
+} {
+  const handle = feed.handle_or_url.toLowerCase();
+  if (handle.includes("hud.gov")) {
+    return { city: "Washington", county: "District of Columbia", state: "DC" };
+  }
+  if (handle.includes("feedingamerica.org")) {
+    return { city: "Chicago", county: "Cook", state: "IL" };
+  }
+  return {
+    city: "Detroit",
+    county: feed.county === "Regional" ? "Wayne" : feed.county,
+    state: "MI",
+  };
+}
+
 function formatEin(raw: number | string | undefined): string {
   const digits = String(raw ?? "").replace(/\D/g, "").padStart(9, "0");
   if (digits.length !== 9) return "";
@@ -190,6 +215,19 @@ export async function runIngestionWorker(options: {
   let partialError = false;
   const details: string[] = [];
 
+  // Pre-load existing external_post_ids so we deduplicate cleanly without hitting
+  // PostgreSQL 42P10 (ON CONFLICT against partial unique index ingestion_submissions_external_post_uidx).
+  const { data: existingExternalRows } = await admin
+    .from("ingestion_submissions")
+    .select("external_post_id")
+    .not("external_post_id", "is", null);
+
+  const knownExternalIds = new Set(
+    ((existingExternalRows ?? []) as { external_post_id: string }[]).map(
+      (r) => r.external_post_id
+    )
+  );
+
   // JOB 1: Live Social & Civic Feed Ingestion (Bluesky AT-Protocol + Allowlisted RSS)
   if (jobsRun.includes("feeds")) {
     try {
@@ -211,8 +249,10 @@ export async function runIngestionWorker(options: {
 
           const matched = posts.filter((p) => isCommunityHelpSignal(p.text)).slice(0, 4);
           let importedForFeed = 0;
+          const fallbackLoc = inferFeedDefaultLocation(feed);
 
           for (const post of matched) {
+            if (knownExternalIds.has(post.externalId)) continue;
             const parsed = parseSocialCaption(post.text);
             const screen = screenSubmissionContent({
               orgName: parsed.orgName,
@@ -224,42 +264,51 @@ export async function runIngestionWorker(options: {
             });
             if (screen.verdict === "quarantined") continue;
 
-            const { error } = await admin.from("ingestion_submissions").upsert(
-              {
-                input_type: "social_post",
-                source_channel: post.channel,
-                external_post_id: post.externalId,
-                org_name: parsed.orgName,
-                category: parsed.category || feed.default_category,
-                city: parsed.city,
-                county: feed.county === "Regional" ? parsed.county : feed.county,
-                state: "MI",
-                address: parsed.address || `${parsed.city}, MI`,
-                phone: parsed.phone || null,
-                hours_summary: parsed.hoursSummary || "See synced civic post for exact hours",
-                is_free: parsed.isFree,
-                no_id_required: parsed.noIdRequired,
-                walk_in: parsed.walkIn,
-                is_event: parsed.isEvent,
-                event_starts_at: parsed.eventStartsAt
-                  ? new Date(parsed.eventStartsAt).toISOString()
-                  : null,
-                event_ends_at: parsed.eventEndsAt
-                  ? new Date(parsed.eventEndsAt).toISOString()
-                  : null,
-                languages_spoken: parsed.languagesSpoken,
-                raw_text: post.text.slice(0, 3900),
-                source_url: post.url || parsed.sourceUrl || null,
-                auto_mod_score: screen.score,
-                auto_mod_verdict: screen.verdict,
-                auto_mod_signals: screen.signals,
-                moderation_status: "pending",
-              },
-              { onConflict: "external_post_id", ignoreDuplicates: true }
+            const hasLocalCityMatch = parsed.extractedFields.some(
+              (f) => f.includes("County)") || f.startsWith("ZIP ")
             );
+            const resolvedCity = hasLocalCityMatch ? parsed.city : fallbackLoc.city;
+            const resolvedCounty = hasLocalCityMatch ? parsed.county : fallbackLoc.county;
+            const resolvedState = hasLocalCityMatch ? "MI" : fallbackLoc.state;
+            const cleanSourceUrl = sanitizeDbSourceUrl(post.url || parsed.sourceUrl);
+
+            const { error } = await admin.from("ingestion_submissions").insert({
+              input_type: "social_post",
+              source_channel: post.channel,
+              external_post_id: post.externalId,
+              org_name: parsed.orgName.slice(0, 180),
+              category: parsed.category || feed.default_category,
+              city: resolvedCity,
+              county: resolvedCounty,
+              state: resolvedState,
+              address: parsed.address || `${resolvedCity}, ${resolvedState}`,
+              phone: parsed.phone || null,
+              hours_summary: parsed.hoursSummary || "See synced civic post for exact hours",
+              is_free: parsed.isFree,
+              no_id_required: parsed.noIdRequired,
+              walk_in: parsed.walkIn,
+              is_event: parsed.isEvent,
+              event_starts_at: parsed.eventStartsAt
+                ? new Date(parsed.eventStartsAt).toISOString()
+                : null,
+              event_ends_at: parsed.eventEndsAt
+                ? new Date(parsed.eventEndsAt).toISOString()
+                : null,
+              languages_spoken: parsed.languagesSpoken,
+              raw_text: post.text.slice(0, 3900),
+              source_url: cleanSourceUrl,
+              auto_mod_score: screen.score,
+              auto_mod_verdict: screen.verdict,
+              auto_mod_signals: screen.signals,
+              moderation_status: "pending",
+            });
             if (!error) {
+              knownExternalIds.add(post.externalId);
               importedForFeed += 1;
               postsQueued += 1;
+            } else if (error.code !== "23505") {
+              partialError = true;
+              details.push(`${feed.name} insert warning: ${error.message.slice(0, 120)}`);
             }
           }
 
@@ -388,58 +437,74 @@ export async function runIngestionWorker(options: {
         for (const org of (json.organizations ?? []).slice(0, 12)) {
           if (irsCandidatesQueued >= 3) break;
           const ein = formatEin(org.ein);
-          const name = String(org.name ?? "").trim();
+          const name = String(org.name ?? "").trim().slice(0, 180);
           const city = String(org.city ?? "").trim();
           const st = String(org.state ?? target.state).trim().toUpperCase();
-          if (!ein || !name || !city || knownEins.has(ein)) continue;
+          const extId = `irs:${ein}`;
+          if (
+            !/^\d{2}-\d{7}$/.test(ein) ||
+            !/^[A-Z]{2}$/.test(st) ||
+            !name ||
+            !city ||
+            knownEins.has(ein) ||
+            knownExternalIds.has(extId)
+          ) {
+            continue;
+          }
 
           const isFaith =
             /\b(catholic|islamic|muslim|jewish|lutheran|baptist|church|mosque|mission|ministries|salvation|st\.?\s*vincent)\b/i.test(
               name
             );
 
-          const { error } = await admin.from("ingestion_submissions").upsert(
-            {
-              input_type: "municipal_url",
-              source_channel: "rss_ical_feed",
-              external_post_id: `irs:${ein}`,
-              org_name: name,
-              category: target.category,
-              city,
-              county: "Regional",
-              state: st,
-              address: `${city}, ${st} (Verify walk-in address before publishing)`,
-              phone: null,
-              hours_summary: "Verify walk-in hours & phone from official organization site",
-              is_free: true,
-              no_id_required: true,
-              walk_in: false,
-              is_faith_based: isFaith,
-              irs_ein: ein,
-              irs_ntee_code: org.ntee_code ? String(org.ntee_code).slice(0, 12) : null,
-              languages_spoken: ["en"],
-              raw_text: `Auto-discovered IRS 501(c)(3) candidate in HUD High-Need state ${st} (EIN ${ein}${
-                org.ntee_code ? `, NTEE ${org.ntee_code}` : ""
-              }). Confirm phone, hours, and public walk-in address before publishing.`,
-              source_url: `https://projects.propublica.org/nonprofits/organizations/${ein.replace("-", "")}`,
-              auto_mod_score: 20,
-              auto_mod_verdict: "needs_attention",
-              auto_mod_signals: [
-                `IRS 501(c)(3) Verified (EIN ${ein}) — confirm local hours & phone before publishing`,
-              ],
-              moderation_status: "pending",
-            },
-            { onConflict: "external_post_id", ignoreDuplicates: true }
-          );
+          const { error } = await admin.from("ingestion_submissions").insert({
+            input_type: "municipal_url",
+            source_channel: "rss_ical_feed",
+            external_post_id: extId,
+            org_name: name,
+            category: target.category,
+            city,
+            county: "Regional",
+            state: st,
+            address: `${city}, ${st} (Verify walk-in address before publishing)`,
+            phone: null,
+            hours_summary: "Verify walk-in hours & phone from official organization site",
+            is_free: true,
+            no_id_required: true,
+            walk_in: false,
+            is_faith_based: isFaith,
+            irs_ein: ein,
+            irs_ntee_code: org.ntee_code ? String(org.ntee_code).slice(0, 12) : null,
+            languages_spoken: ["en"],
+            raw_text: `Auto-discovered IRS 501(c)(3) candidate in HUD High-Need state ${st} (EIN ${ein}${
+              org.ntee_code ? `, NTEE ${org.ntee_code}` : ""
+            }). Confirm phone, hours, and public walk-in address before publishing.`,
+            source_url: `https://projects.propublica.org/nonprofits/organizations/${ein.replace("-", "")}`,
+            auto_mod_score: 20,
+            auto_mod_verdict: "needs_attention",
+            auto_mod_signals: [
+              `IRS 501(c)(3) Verified (EIN ${ein}) — confirm local hours & phone before publishing`,
+            ],
+            moderation_status: "pending",
+          });
 
           if (!error) {
             irsCandidatesQueued += 1;
             knownEins.add(ein);
+            knownExternalIds.add(extId);
+          } else if (error.code !== "23505") {
+            partialError = true;
+            details.push(`IRS insert warning (${ein}): ${error.message.slice(0, 120)}`);
           }
         }
         details.push(
           `IRS HUD sweep (${target.state} · ${target.query}): ${irsCandidatesQueued} new 501(c)(3) candidates queued`
         );
+      } else if (res.status === 404) {
+        details.push(`IRS HUD sweep (${target.state} · ${target.query}): 0 matching records returned`);
+      } else {
+        partialError = true;
+        details.push(`IRS HUD sweep (${target.state} · ${target.query}): upstream HTTP ${res.status}`);
       }
     } catch {
       partialError = true;
