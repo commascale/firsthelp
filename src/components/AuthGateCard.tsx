@@ -12,7 +12,6 @@ export interface AuthenticatedUser {
 interface AuthGateCardProps {
   title: string;
   subtitle: string;
-  defaultRole?: "contributor" | "verifier";
   onAuthenticated: (
     user: AuthenticatedUser,
     profile: VerifierProfileRow | null
@@ -22,13 +21,11 @@ interface AuthGateCardProps {
 export function AuthGateCard({
   title,
   subtitle,
-  defaultRole = "contributor",
   onAuthenticated,
 }: AuthGateCardProps) {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [fullName, setFullName] = useState("");
   const [organization, setOrganization] = useState("");
-  const [role, setRole] = useState<"contributor" | "verifier">(defaultRole);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -43,7 +40,8 @@ export function AuthGateCard({
     try {
       const backend = getBackend();
       const trimmedEmail = email.trim();
-      const trimmedName = fullName.trim() || trimmedEmail.split("@")[0] || "Community Member";
+      const trimmedName =
+        fullName.trim() || trimmedEmail.split("@")[0] || "Community Member";
 
       if (mode === "signup") {
         const signUpRes = await backend.auth.signUp.email({
@@ -82,7 +80,7 @@ export function AuthGateCard({
         return;
       }
 
-      // Ensure the user has a profile row in public.verifier_profiles
+      // Least-privilege: new profiles ALWAYS start as 'contributor' (RLS enforces role = 'contributor')
       const existingRes = await backend
         .from("verifier_profiles")
         .select("user_id, display_name, organization, role, created_at")
@@ -92,23 +90,24 @@ export function AuthGateCard({
       let profile = (existingRes.data ?? null) as VerifierProfileRow | null;
 
       if (!profile) {
-        const upsertRes = await backend
+        const insertRes = await backend
           .from("verifier_profiles")
-          .upsert(
-            {
-              user_id: sessionUser.id,
-              display_name: sessionUser.name || trimmedName,
-              organization: organization.trim(),
-              role: mode === "signup" ? role : defaultRole,
-            },
-            { onConflict: "user_id" }
-          )
+          .insert({
+            user_id: sessionUser.id,
+            display_name: sessionUser.name || trimmedName,
+            organization: organization.trim(),
+            role: "contributor",
+          })
           .select("user_id, display_name, organization, role, created_at")
           .single();
 
-        if (!upsertRes.error && upsertRes.data) {
-          profile = upsertRes.data as VerifierProfileRow;
+        if (insertRes.error) {
+          setErrorMsg(
+            insertRes.error.message || "Signed in, but could not initialize contributor profile."
+          );
+          return;
         }
+        profile = insertRes.data as VerifierProfileRow;
       }
 
       setPassword("");
@@ -145,8 +144,8 @@ export function AuthGateCard({
           }}
           className={
             mode === "signin"
-              ? "min-h-10 rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-950 shadow-xs"
-              : "min-h-10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900"
+              ? "min-h-11 rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-950 shadow-xs"
+              : "min-h-11 rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900"
           }
         >
           Sign In
@@ -160,8 +159,8 @@ export function AuthGateCard({
           }}
           className={
             mode === "signup"
-              ? "min-h-10 rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-950 shadow-xs"
-              : "min-h-10 rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900"
+              ? "min-h-11 rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-950 shadow-xs"
+              : "min-h-11 rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900"
           }
         >
           Create Account
@@ -184,6 +183,7 @@ export function AuthGateCard({
                 type="text"
                 autoComplete="name"
                 enterKeyHint="next"
+                maxLength={120}
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
@@ -205,48 +205,13 @@ export function AuthGateCard({
                 type="text"
                 autoComplete="organization"
                 enterKeyHint="next"
+                maxLength={160}
                 value={organization}
                 onChange={(e) => setOrganization(e.target.value)}
                 placeholder="e.g., Dearborn Food Mutual Aid"
                 className="mt-1 block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base sm:text-sm"
               />
             </div>
-
-            <fieldset className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
-              <legend className="px-1 text-xs font-semibold text-slate-800">
-                Account Role
-              </legend>
-              <div className="mt-1 grid gap-2 sm:grid-cols-2">
-                <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-xs">
-                  <input
-                    type="radio"
-                    name="role"
-                    value="contributor"
-                    checked={role === "contributor"}
-                    onChange={() => setRole("contributor")}
-                    className="mt-0.5"
-                  />
-                  <span>
-                    <strong className="block text-slate-900">Contributor</strong>
-                    <span className="text-slate-600">Post flyers & track approvals</span>
-                  </span>
-                </label>
-                <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-xs">
-                  <input
-                    type="radio"
-                    name="role"
-                    value="verifier"
-                    checked={role === "verifier"}
-                    onChange={() => setRole("verifier")}
-                    className="mt-0.5"
-                  />
-                  <span>
-                    <strong className="block text-slate-900">Verifier</strong>
-                    <span className="text-slate-600">Post, approve & publish live</span>
-                  </span>
-                </label>
-              </div>
-            </fieldset>
           </>
         )}
 
@@ -282,13 +247,14 @@ export function AuthGateCard({
             </label>
             <button
               type="button"
+              aria-pressed={showPassword}
               onClick={() => setShowPassword((prev) => !prev)}
-              className="min-h-8 text-xs font-semibold text-[#0b5d56] underline underline-offset-2"
+              className="min-h-9 text-xs font-semibold text-[#0b5d56] underline underline-offset-2"
             >
               {showPassword ? "Hide password" : "Show password"}
             </button>
           </div>
-          <p id="auth-password-hint" className="mt-0.5 text-xs text-slate-500">
+          <p id="auth-password-hint" className="mt-0.5 text-xs text-slate-600">
             At least 8 characters.
           </p>
           <input
@@ -324,7 +290,7 @@ export function AuthGateCard({
             ? "Signing in..."
             : mode === "signin"
               ? "Sign In"
-              : "Create Authorized Account"}
+              : "Create Contributor Account"}
         </button>
       </form>
     </section>

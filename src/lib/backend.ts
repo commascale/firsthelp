@@ -10,6 +10,9 @@ export interface ResourceRow {
   city: string;
   county: string;
   state: string;
+  lat: number | null;
+  lng: number | null;
+  is_confidential_location?: boolean;
   phone: string | null;
   website_url: string | null;
   source_url: string;
@@ -47,6 +50,23 @@ export interface StarterPathTranslationRow {
   title: string;
   subtitle: string;
   steps_json: string[];
+}
+
+export interface MunicipalityRow {
+  id: number;
+  slug: string;
+  name: string;
+  county: string;
+  state: string;
+  zip_prefixes: string[];
+}
+
+export interface HubBundle {
+  resources: ResourceRow[];
+  translations: ResourceTranslationRow[];
+  starter_paths: StarterPathRow[];
+  starter_path_translations: StarterPathTranslationRow[];
+  municipalities: MunicipalityRow[];
 }
 
 export interface IngestionSubmissionRow {
@@ -96,10 +116,13 @@ export interface UniversalSearchHit {
 let cachedClient: ReturnType<typeof createClient<any>> | undefined;
 
 /**
- * Browser-safe Amplify Gen 3 Backend client singleton.
- * Only invoke from 'use client' effects or event handlers (never during SSR render).
+ * Browser-only Amplify Gen 3 Backend client singleton.
+ * Guards against accidental server-side execution that could leak sessions across requests.
  */
 export function getBackend() {
+  if (typeof window === "undefined") {
+    throw new Error("getBackend() is browser-only; use createClientFromEnv() on the server.");
+  }
   if (!cachedClient) {
     const url = process.env.AMPLIFY_BACKEND_URL;
     const key = process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;

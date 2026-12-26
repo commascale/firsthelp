@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { EMERGENCY_CONTACTS } from "@/lib/config";
 import type { UIStrings } from "@/lib/i18n";
 
 interface CrisisBannerProps {
@@ -16,14 +15,18 @@ export function CrisisBanner({ elevated, strings }: CrisisBannerProps) {
   return (
     <aside
       aria-label={strings.crisisUrgentHeading}
-      role={elevated ? "alert" : undefined}
       className={
         elevated
           ? "border-b-2 border-red-700 bg-red-50 text-red-950"
           : "border-b border-amber-200/90 bg-amber-50/90 text-slate-900"
       }
     >
-      <div className="mx-auto max-w-6xl px-4 py-2.5 sm:px-6">
+      {/* Dedicated live region announces crisis elevation without swapping landmark roles */}
+      <div role="alert" className="sr-only">
+        {elevated ? `${strings.crisisUrgentHeading}. ${strings.crisisSubtext}` : ""}
+      </div>
+
+      <div className="mx-auto max-w-6xl px-4 py-2 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <span
@@ -50,21 +53,22 @@ export function CrisisBanner({ elevated, strings }: CrisisBannerProps) {
               <>
                 <a
                   href="tel:911"
-                  className="inline-flex min-h-9 items-center rounded-lg bg-red-700 px-3 py-1 text-xs font-bold text-white transition hover:bg-red-800"
+                  className="inline-flex min-h-11 items-center rounded-xl bg-red-700 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-red-800"
                 >
-                  911
+                  <bdi dir="ltr">911</bdi>
                 </a>
                 <a
                   href="tel:988"
-                  className="inline-flex min-h-9 items-center rounded-lg border border-amber-300 bg-white px-3 py-1 text-xs font-bold text-slate-900 transition hover:bg-amber-100"
+                  className="inline-flex min-h-11 items-center rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-900 transition hover:bg-amber-100"
                 >
-                  988 Crisis
+                  {strings.crisis988Short}
                 </a>
                 <button
                   type="button"
                   aria-expanded={expanded}
+                  aria-controls="crisis-hotlines-list"
                   onClick={() => setExpanded(true)}
-                  className="inline-flex min-h-9 items-center rounded-lg px-2.5 py-1 text-xs font-semibold text-amber-950 underline underline-offset-2 hover:bg-amber-100"
+                  className="inline-flex min-h-11 items-center rounded-xl px-3 py-2 text-xs font-semibold text-amber-950 underline underline-offset-2 hover:bg-amber-100"
                 >
                   {strings.crisisMoreLines}
                 </button>
@@ -74,8 +78,9 @@ export function CrisisBanner({ elevated, strings }: CrisisBannerProps) {
                 <button
                   type="button"
                   aria-expanded={expanded}
+                  aria-controls="crisis-hotlines-list"
                   onClick={() => setExpanded(false)}
-                  className="inline-flex min-h-9 items-center rounded-lg px-2.5 py-1 text-xs font-semibold text-amber-950 underline underline-offset-2 hover:bg-amber-100"
+                  className="inline-flex min-h-11 items-center rounded-xl px-3 py-2 text-xs font-semibold text-amber-950 underline underline-offset-2 hover:bg-amber-100"
                 >
                   {strings.crisisHideLines}
                 </button>
@@ -85,28 +90,30 @@ export function CrisisBanner({ elevated, strings }: CrisisBannerProps) {
         </div>
 
         {showAll && (
-          <div className="mt-2.5">
+          <div id="crisis-hotlines-list" className="mt-2.5 pb-1">
             <p className="text-xs text-slate-700">{strings.crisisSubtext}</p>
             <ul
               className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
               role="list"
             >
-              {EMERGENCY_CONTACTS.map((contact) => (
+              {strings.crisisContacts.map((contact) => (
                 <li key={contact.id}>
                   <a
                     href={`tel:${contact.tel}`}
                     className={
                       elevated
-                        ? "flex min-h-11 flex-col justify-center rounded-xl bg-red-700 px-3.5 py-2 text-white shadow-xs transition hover:bg-red-800"
-                        : "flex min-h-11 flex-col justify-center rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-slate-900 transition hover:bg-amber-100"
+                        ? "flex min-h-12 flex-col justify-center rounded-xl bg-red-700 px-3.5 py-2 text-white shadow-xs transition hover:bg-red-800"
+                        : "flex min-h-12 flex-col justify-center rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-slate-900 transition hover:bg-amber-100"
                     }
                   >
-                    <span className="text-xs font-bold">{contact.label}</span>
+                    <span className="text-xs font-bold">
+                      <bdi dir="ltr">{contact.label}</bdi>
+                    </span>
                     <span
                       className={
                         elevated
-                          ? "text-[0.7rem] text-red-100"
-                          : "text-[0.7rem] text-slate-600"
+                          ? "text-xs text-red-100"
+                          : "text-xs text-slate-600"
                       }
                     >
                       {contact.desc}

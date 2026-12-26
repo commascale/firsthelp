@@ -1,6 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   APP_CONFIG,
   LANGUAGES,
@@ -11,21 +20,38 @@ import {
 import { UI_STRINGS } from "@/lib/i18n";
 import {
   getBackend,
+  type HubBundle,
   type ResourceRow,
   type ResourceTranslationRow,
-  type StarterPathRow,
   type StarterPathTranslationRow,
   type UniversalSearchHit,
 } from "@/lib/backend";
+import {
+  buildHubSearchIndex,
+  readCachedBundle,
+  resourceMatchesQuery,
+  writeCachedBundle,
+} from "@/lib/hubData";
+import { mapsDirectionUrl, safeExternalUrl, safeTelHref } from "@/lib/urlSafety";
 import { AppShell } from "./AppShell";
 import { CrisisBanner } from "./CrisisBanner";
 import { UniversalSearchBar } from "./UniversalSearchBar";
+
+const MetroDetroitMap = dynamic(() => import("./MetroDetroitMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-[58dvh] min-h-[360px] items-center justify-center rounded-2xl border border-slate-200 bg-white text-sm text-slate-600">
+      Loading Metro Detroit map...
+    </div>
+  ),
+});
 
 const CATEGORY_ORDER: CategoryCode[] = [
   "newcomer",
   "food",
   "addiction",
   "housing",
+  "health",
   "legal",
 ];
 
@@ -34,9 +60,11 @@ const CATEGORY_ACCENT: Record<CategoryCode, string> = {
   food: "border-s-emerald-600",
   addiction: "border-s-rose-600",
   housing: "border-s-amber-600",
-  legal: "border-s-indigo-600",
   health: "border-s-sky-600",
+  legal: "border-s-indigo-600",
 };
+
+const INITIAL_VISIBLE_CARDS = 16;
 
 function formatVerifiedDate(iso: string, lang: LangCode): string {
   try {
@@ -44,40 +72,39 @@ function formatVerifiedDate(iso: string, lang: LangCode): string {
       month: "short",
       day: "numeric",
       year: "numeric",
+      timeZone: "America/Detroit",
     }).format(new Date(iso));
   } catch {
     return iso.slice(0, 10);
   }
 }
 
-function mapsUrl(address: string, orgName: string): string {
-  const q = encodeURIComponent(`${orgName}, ${address}`);
-  return `https://www.google.com/maps/search/?api=1&query=${q}`;
+interface CommunityHubClientProps {
+  initialBundle?: HubBundle | null;
 }
 
-export function CommunityHubClient() {
+export function CommunityHubClient({ initialBundle = null }: CommunityHubClientProps) {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const timersRef = useRef<number[]>([]);
 
   const [lang, setLang] = useState<LangCode>("en");
+  const [viewMode, setViewMode] = useState<"list" | "map">("list");
   const [selectedCategory, setSelectedCategory] = useState<CategoryCode | "all">("all");
   const [selectedCounty, setSelectedCounty] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const deferredQuery = useDeferredValue(searchQuery);
   const [onlyNoId, setOnlyNoId] = useState(false);
   const [onlyWalkIn, setOnlyWalkIn] = useState(false);
   const [onlyFree, setOnlyFree] = useState(false);
+  const [showAllCards, setShowAllCards] = useState(false);
 
-  const [resources, setResources] = useState<ResourceRow[]>([]);
-  const [translations, setTranslations] = useState<Record<number, ResourceTranslationRow>>({});
-  const [starterPaths, setStarterPaths] = useState<StarterPathRow[]>([]);
-  const [pathTranslations, setPathTranslations] = useState<
-    Record<number, StarterPathTranslationRow>
-  >({});
+  const [bundle, setBundle] = useState<HubBundle | null>(initialBundle);
+  const [loading, setLoading] = useState(!initialBundle);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   const [activePathSlug, setActivePathSlug] = useState<string | null>(null);
   const [highlightedResourceId, setHighlightedResourceId] = useState<number | null>(null);
   const [expandedCards, setExpandedCards] = useState<Record<number, boolean>>({});
-
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [flaggedIds, setFlaggedIds] = useState<Record<number, boolean>>({});
   const [liveStatus, setLiveStatus] = useState("");
@@ -88,66 +115,51 @@ export function CommunityHubClient() {
   );
   const strings = UI_STRINGS[lang];
 
-  // Keep <html lang dir> in sync immediately for genuine RTL Arabic support
+  // Sync <html lang dir> for RTL Arabic and restore LTR cleanly when leaving this route
   useEffect(() => {
     document.documentElement.lang = currentLangMeta.code;
     document.documentElement.dir = currentLangMeta.dir;
+    return () => {
+      document.documentElement.lang = "en";
+      document.documentElement.dir = "ltr";
+    };
   }, [currentLangMeta]);
 
-  // Fetch verified resources + starter paths + cached language translations from Serverless Postgres
+  // Clear pending timers cleanly on unmount
   useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const id of timers) window.clearTimeout(id);
+    };
+  }, []);
+
+  // Load bundle ONLY when not already pre-rendered by SSR (eliminates double-fetch & stale overwrites!)
+  useEffect(() => {
+    if (initialBundle) return;
     let cancelled = false;
 
-    async function fetchHubData() {
-      setLoading(true);
-      setLoadError(null);
+    async function loadClientBundle() {
+      const cached = readCachedBundle();
+      if (cached) {
+        setBundle(cached);
+        setLoading(false);
+        return;
+      }
+
       try {
         const backend = getBackend();
-        const [resResult, trResult, pathResult, pathTrResult] = await Promise.all([
-          backend
-            .from("resources")
-            .select(
-              "id, slug, org_name, category, address, city, county, state, phone, website_url, source_url, source_type, hours_summary, is_free, no_id_required, walk_in, languages_spoken, status, last_verified_at"
-            )
-            .eq("status", "verified")
-            .order("id", { ascending: true }),
-          backend
-            .from("resource_translations")
-            .select(
-              "id, resource_id, lang, title, plain_summary, what_to_bring, how_to_start_steps"
-            )
-            .eq("lang", lang),
-          backend
-            .from("starter_paths")
-            .select("id, slug, category, sort_order")
-            .order("sort_order", { ascending: true }),
-          backend
-            .from("starter_path_translations")
-            .select("id, starter_path_id, lang, title, subtitle, steps_json")
-            .eq("lang", lang),
-        ]);
-
+        const { data, error } = await backend.rpc("get_hub_bundle");
         if (cancelled) return;
-
-        if (resResult.error) {
-          setLoadError(resResult.error.message || "Unable to load verified resources.");
+        if (error) {
+          setLoadError(error.message || "Unable to load verified resources.");
           return;
         }
-
-        const trMap: Record<number, ResourceTranslationRow> = {};
-        for (const row of (trResult.data ?? []) as ResourceTranslationRow[]) {
-          trMap[row.resource_id] = row;
+        if (data) {
+          const fresh = data as HubBundle;
+          setBundle(fresh);
+          writeCachedBundle(fresh);
+          setLoadError(null);
         }
-
-        const pTrMap: Record<number, StarterPathTranslationRow> = {};
-        for (const row of (pathTrResult.data ?? []) as StarterPathTranslationRow[]) {
-          pTrMap[row.starter_path_id] = row;
-        }
-
-        setResources((resResult.data ?? []) as ResourceRow[]);
-        setTranslations(trMap);
-        setStarterPaths((pathResult.data ?? []) as StarterPathRow[]);
-        setPathTranslations(pTrMap);
       } catch (err) {
         if (!cancelled) {
           setLoadError(
@@ -161,11 +173,42 @@ export function CommunityHubClient() {
       }
     }
 
-    fetchHubData();
+    loadClientBundle();
     return () => {
       cancelled = true;
     };
-  }, [lang]);
+  }, [initialBundle]);
+
+  // Precompute multilingual search index ONCE per bundle (0ms keystroke search!)
+  const searchIndex = useMemo(
+    () => (bundle ? buildHubSearchIndex(bundle) : null),
+    [bundle]
+  );
+
+  const resources = useMemo(() => bundle?.resources ?? [], [bundle]);
+  const starterPaths = useMemo(() => bundle?.starter_paths ?? [], [bundle]);
+
+  const translations = useMemo(() => {
+    const map: Record<number, ResourceTranslationRow> = {};
+    if (!bundle) return map;
+    for (const row of bundle.translations) {
+      if (row.lang === lang || (!map[row.resource_id] && row.lang === "en")) {
+        map[row.resource_id] = row;
+      }
+    }
+    return map;
+  }, [bundle, lang]);
+
+  const pathTranslations = useMemo(() => {
+    const map: Record<number, StarterPathTranslationRow> = {};
+    if (!bundle) return map;
+    for (const row of bundle.starter_path_translations) {
+      if (row.lang === lang || (!map[row.starter_path_id] && row.lang === "en")) {
+        map[row.starter_path_id] = row;
+      }
+    }
+    return map;
+  }, [bundle, lang]);
 
   const isCrisisElevated = useMemo(() => {
     return (
@@ -183,53 +226,40 @@ export function CommunityHubClient() {
     onlyFree ||
     searchQuery.trim().length > 0;
 
+  // Uses the exact same unified search index as UniversalSearchBar (zero dropdown/grid mismatch!)
   const filteredResources = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredQuery.trim();
     return resources.filter((item) => {
-      if (selectedCategory !== "all" && item.category !== selectedCategory) {
-        return false;
-      }
-      if (selectedCounty !== "all" && item.county !== selectedCounty) {
-        return false;
-      }
+      if (selectedCategory !== "all" && item.category !== selectedCategory) return false;
+      if (selectedCounty !== "all" && item.county !== selectedCounty) return false;
       if (onlyNoId && !item.no_id_required) return false;
       if (onlyWalkIn && !item.walk_in) return false;
       if (onlyFree && !item.is_free) return false;
 
-      if (q) {
-        const tr = translations[item.id];
-        const haystack = [
-          item.org_name,
-          item.city,
-          item.county,
-          item.address,
-          item.hours_summary,
-          item.category,
-          item.no_id_required ? "no id بدون هوية sin id" : "",
-          item.walk_in ? "walk in walk-in sin cita" : "",
-          tr?.title ?? "",
-          tr?.plain_summary ?? "",
-          tr?.what_to_bring ?? "",
-        ]
-          .join(" ")
-          .toLowerCase();
-        // If user typed a ZIP or non-active language term, let highlighted universal hit still pass
+      if (q && searchIndex) {
         if (highlightedResourceId === item.id) return true;
-        if (!haystack.includes(q)) return false;
+        return resourceMatchesQuery(searchIndex, item, q).matched;
       }
       return true;
     });
   }, [
     resources,
-    translations,
     selectedCategory,
     selectedCounty,
     onlyNoId,
     onlyWalkIn,
     onlyFree,
-    searchQuery,
+    deferredQuery,
+    searchIndex,
     highlightedResourceId,
   ]);
+
+  const visibleResources = useMemo(() => {
+    if (showAllCards || hasActiveFilters || highlightedResourceId !== null) {
+      return filteredResources;
+    }
+    return filteredResources.slice(0, INITIAL_VISIBLE_CARDS);
+  }, [filteredResources, showAllCards, hasActiveFilters, highlightedResourceId]);
 
   function resetAllFilters() {
     setSelectedCategory("all");
@@ -242,63 +272,78 @@ export function CommunityHubClient() {
     setHighlightedResourceId(null);
   }
 
-  function handleSelectUniversalHit(hit: UniversalSearchHit) {
-    if (hit.entity_type === "starter_path") {
-      const cat = hit.category as CategoryCode;
-      setActivePathSlug(hit.slug);
-      setSelectedCategory(cat);
-      setSelectedCounty("all");
-      setSearchQuery("");
-      setHighlightedResourceId(null);
-      document
-        .getElementById("starter-paths-heading")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
-    }
+  const jumpToResourceCard = useCallback((resourceId: number) => {
+    setViewMode("list");
+    setSelectedCategory("all");
+    setSelectedCounty("all");
+    setOnlyNoId(false);
+    setOnlyWalkIn(false);
+    setOnlyFree(false);
+    setSearchQuery("");
+    setShowAllCards(true);
+    setHighlightedResourceId(resourceId);
+    setExpandedCards((prev) => ({ ...prev, [resourceId]: true }));
+    const id = window.setTimeout(() => {
+      const card = document.getElementById(`resource-card-${resourceId}`);
+      if (card) {
+        card.scrollIntoView({ behavior: "auto", block: "center" });
+        card.focus();
+      }
+    }, 80);
+    timersRef.current.push(id);
+  }, []);
 
-    if (hit.entity_type === "municipality") {
-      setSelectedCounty(hit.county);
-      setSelectedCategory("all");
-      setSearchQuery("");
-      setHighlightedResourceId(null);
-      document
-        .getElementById("directory-heading")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
-    }
-
-    if (hit.entity_type === "resource") {
-      setSelectedCategory("all");
-      setSelectedCounty("all");
-      setOnlyNoId(false);
-      setOnlyWalkIn(false);
-      setOnlyFree(false);
-      setSearchQuery("");
-      setHighlightedResourceId(hit.entity_id);
-      setExpandedCards((prev) => ({ ...prev, [hit.entity_id]: true }));
-      window.setTimeout(() => {
+  const handleSelectUniversalHit = useCallback(
+    (hit: UniversalSearchHit) => {
+      if (hit.entity_type === "starter_path") {
+        const cat = hit.category as CategoryCode;
+        setViewMode("list");
+        setActivePathSlug(hit.slug);
+        setSelectedCategory(cat);
+        setSelectedCounty("all");
+        setSearchQuery("");
+        setHighlightedResourceId(null);
         document
-          .getElementById(`resource-card-${hit.entity_id}`)
-          ?.scrollIntoView({ behavior: "smooth", block: "center" });
-      }, 60);
-    }
-  }
+          .getElementById("starter-paths-heading")
+          ?.scrollIntoView({ behavior: "auto", block: "start" });
+        return;
+      }
+
+      if (hit.entity_type === "municipality") {
+        setSelectedCounty(hit.county);
+        setSelectedCategory("all");
+        setSearchQuery("");
+        setHighlightedResourceId(null);
+        document
+          .getElementById("directory-heading")
+          ?.scrollIntoView({ behavior: "auto", block: "start" });
+        return;
+      }
+
+      if (hit.entity_type === "resource") {
+        jumpToResourceCard(hit.entity_id);
+      }
+    },
+    [jumpToResourceCard]
+  );
 
   function handleMobileSearchTap() {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    window.setTimeout(() => {
+    window.scrollTo({ top: 0, behavior: "auto" });
+    const id = window.setTimeout(() => {
       searchInputRef.current?.focus();
-    }, 200);
+    }, 120);
+    timersRef.current.push(id);
   }
 
   async function handleCopyShare(item: ResourceRow, tr?: ResourceTranslationRow) {
+    const safeSrc = safeExternalUrl(item.source_url);
     const text = [
       tr?.title ?? item.org_name,
       tr?.plain_summary ?? "",
-      item.phone ? `Phone: ${item.phone}` : "",
-      `Address: ${item.address}`,
-      `Hours: ${item.hours_summary}`,
-      `Source: ${item.source_url}`,
+      item.phone ? `${strings.callAction}: ${item.phone}` : "",
+      item.is_confidential_location ? strings.confidentialNote : item.address,
+      `${strings.hoursLabel}: ${item.hours_summary}`,
+      `${strings.officialSource}: ${safeSrc}`,
     ]
       .filter(Boolean)
       .join("\n");
@@ -308,19 +353,21 @@ export function CommunityHubClient() {
         await navigator.share({
           title: tr?.title ?? item.org_name,
           text,
-          url: item.source_url,
+          url: safeSrc,
         });
         return;
       }
       await navigator.clipboard.writeText(text);
       setCopiedId(item.id);
       setLiveStatus(`${tr?.title ?? item.org_name}: ${strings.copiedNotice}`);
-      window.setTimeout(() => setCopiedId(null), 2500);
+      const id = window.setTimeout(() => setCopiedId(null), 2500);
+      timersRef.current.push(id);
     } catch {
       try {
         await navigator.clipboard.writeText(text);
         setCopiedId(item.id);
-        window.setTimeout(() => setCopiedId(null), 2500);
+        const id = window.setTimeout(() => setCopiedId(null), 2500);
+        timersRef.current.push(id);
       } catch {
         setLiveStatus("Share unavailable in this browser.");
       }
@@ -360,13 +407,34 @@ export function CommunityHubClient() {
 
       {/* Hero + Universal Search Spotlight */}
       <section className="rounded-3xl bg-gradient-to-br from-[#0b5d56] via-[#0d4d4b] to-slate-950 p-5 text-white shadow-md sm:p-8">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-semibold text-emerald-100">
-            {strings.anonymousBadge}
-          </span>
-          <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white">
-            {strings.freeBadge}
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-semibold text-emerald-100">
+              {strings.anonymousBadge}
+            </span>
+            <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white">
+              {resources.length > 0 ? `${resources.length} ${strings.verifiedLabel} · ` : ""}
+              {strings.freeBadge}
+            </span>
+          </div>
+          <Link
+            href={`/guide?lang=${lang}`}
+            className="no-print inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/25"
+          >
+            <span>{strings.printChecklist}</span>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              className="h-3.5 w-3.5 rtl:rotate-180"
+              fill="currentColor"
+            >
+              <path
+                fillRule="evenodd"
+                d="M3 10a.75.75 0 0 1 .75-.75h10.638L10.23 5.29a.75.75 0 1 1 1.04-1.08l5.5 5.25a.75.75 0 0 1 0 1.08l-5.5 5.25a.75.75 0 1 1-1.04-1.08l4.158-3.96H3.75A.75.75 0 0 1 3 10Z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </Link>
         </div>
 
         <h1 className="mt-3.5 max-w-3xl text-[clamp(1.45rem,1.05rem+2vw,2.25rem)] font-extrabold leading-tight tracking-tight">
@@ -376,12 +444,12 @@ export function CommunityHubClient() {
           {strings.heroSubtitle}
         </p>
 
-        {/* Universal Cross-Language & ZIP Search */}
         <div className="no-print mt-5">
           <UniversalSearchBar
             lang={lang}
             strings={strings}
             query={searchQuery}
+            searchIndex={searchIndex}
             onQueryChange={(q) => {
               setSearchQuery(q);
               setHighlightedResourceId(null);
@@ -392,7 +460,7 @@ export function CommunityHubClient() {
         </div>
       </section>
 
-      {/* Guided Starter Paths — horizontal swipe rail on mobile, 4-col grid on desktop */}
+      {/* Guided Starter Paths */}
       <section className="mt-7" aria-labelledby="starter-paths-heading">
         <div className="flex items-end justify-between gap-3">
           <div>
@@ -406,13 +474,12 @@ export function CommunityHubClient() {
               {strings.starterPathsSubtitle}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="no-print inline-flex min-h-10 shrink-0 items-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-2xs transition hover:bg-slate-50"
+          <Link
+            href={`/guide?lang=${lang}`}
+            className="no-print inline-flex min-h-11 shrink-0 items-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-2xs transition hover:bg-slate-50"
           >
             {strings.printChecklist}
-          </button>
+          </Link>
         </div>
 
         <div className="no-scrollbar -mx-4 mt-3.5 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
@@ -429,7 +496,7 @@ export function CommunityHubClient() {
                 }
               >
                 <div>
-                  <span className="inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-[0.7rem] font-semibold text-slate-700">
+                  <span className="inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
                     {strings.categories[path.category]}
                   </span>
                   <h3 className="mt-2 text-base font-bold text-slate-950">
@@ -454,9 +521,9 @@ export function CommunityHubClient() {
                     setSelectedCategory(nextSlug ? path.category : "all");
                     document
                       .getElementById("directory-heading")
-                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      ?.scrollIntoView({ behavior: "auto", block: "start" });
                   }}
-                  className="no-print mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-[#0b5d56] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#084742]"
+                  className="no-print mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[#0b5d56] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#084742]"
                 >
                   {strings.categories[path.category]}
                 </button>
@@ -466,7 +533,7 @@ export function CommunityHubClient() {
         </div>
       </section>
 
-      {/* Directory Filter Bar & Verified Cards */}
+      {/* Directory Header + List | Map Toggle */}
       <section className="mt-8" aria-labelledby="directory-heading">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -481,20 +548,52 @@ export function CommunityHubClient() {
             </span>
           </div>
 
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={resetAllFilters}
-              className="no-print min-h-9 rounded-lg px-2.5 text-xs font-semibold text-[#0b5d56] underline underline-offset-2"
+          <div className="no-print flex items-center gap-2">
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="min-h-10 rounded-lg px-2.5 text-xs font-semibold text-[#0b5d56] underline underline-offset-2"
+              >
+                {strings.clearFilters}
+              </button>
+            )}
+
+            <div
+              role="group"
+              aria-label="Directory view mode"
+              className="inline-flex rounded-xl border border-slate-300 bg-white p-0.5"
             >
-              {strings.clearFilters}
-            </button>
-          )}
+              <button
+                type="button"
+                aria-pressed={viewMode === "list"}
+                onClick={() => setViewMode("list")}
+                className={
+                  viewMode === "list"
+                    ? "min-h-10 rounded-lg bg-slate-950 px-3.5 py-1.5 text-xs font-bold text-white"
+                    : "min-h-10 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                }
+              >
+                {strings.listView}
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === "map"}
+                onClick={() => setViewMode("map")}
+                className={
+                  viewMode === "map"
+                    ? "min-h-10 rounded-lg bg-[#0b5d56] px-3.5 py-1.5 text-xs font-bold text-white"
+                    : "min-h-10 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                }
+              >
+                {strings.mapView}
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Mobile-friendly Filter Rail */}
         <div className="no-print mt-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4">
-          {/* Scrollable Category Chips */}
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
             <button
               type="button"
@@ -505,8 +604,8 @@ export function CommunityHubClient() {
               }}
               className={
                 selectedCategory === "all"
-                  ? "min-h-10 shrink-0 rounded-full bg-slate-950 px-4 py-1.5 text-xs font-bold text-white"
-                  : "min-h-10 shrink-0 rounded-full border border-slate-300 bg-slate-50 px-4 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                  ? "min-h-11 shrink-0 rounded-full bg-slate-950 px-4 py-2 text-xs font-bold text-white"
+                  : "min-h-11 shrink-0 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
               }
             >
               {strings.allCategories}
@@ -524,8 +623,8 @@ export function CommunityHubClient() {
                   }}
                   className={
                     active
-                      ? "min-h-10 shrink-0 rounded-full bg-[#0b5d56] px-4 py-1.5 text-xs font-bold text-white"
-                      : "min-h-10 shrink-0 rounded-full border border-slate-300 bg-slate-50 px-4 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                      ? "min-h-11 shrink-0 rounded-full bg-[#0b5d56] px-4 py-2 text-xs font-bold text-white"
+                      : "min-h-11 shrink-0 rounded-full border border-slate-300 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100"
                   }
                 >
                   {strings.categories[cat]}
@@ -534,7 +633,6 @@ export function CommunityHubClient() {
             })}
           </div>
 
-          {/* County + Tactile Eligibility Pills */}
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
             <label htmlFor="county-filter" className="sr-only">
               {strings.allCounties}
@@ -543,12 +641,12 @@ export function CommunityHubClient() {
               id="county-filter"
               value={selectedCounty}
               onChange={(e) => setSelectedCounty(e.target.value)}
-              className="min-h-10 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-900"
+              className="min-h-11 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-base font-semibold text-slate-900 sm:text-xs"
             >
               <option value="all">{strings.allCounties}</option>
               {APP_CONFIG.counties.map((county) => (
                 <option key={county} value={county}>
-                  {county} County
+                  {county}
                 </option>
               ))}
             </select>
@@ -559,8 +657,8 @@ export function CommunityHubClient() {
               onClick={() => setOnlyNoId((prev) => !prev)}
               className={
                 onlyNoId
-                  ? "min-h-10 rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white"
-                  : "min-h-10 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                  ? "min-h-11 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white"
+                  : "min-h-11 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
               }
             >
               {strings.filterNoId}
@@ -572,8 +670,8 @@ export function CommunityHubClient() {
               onClick={() => setOnlyWalkIn((prev) => !prev)}
               className={
                 onlyWalkIn
-                  ? "min-h-10 rounded-xl bg-sky-700 px-3 py-1.5 text-xs font-bold text-white"
-                  : "min-h-10 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                  ? "min-h-11 rounded-xl bg-sky-700 px-3.5 py-2 text-xs font-bold text-white"
+                  : "min-h-11 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
               }
             >
               {strings.filterWalkIn}
@@ -585,8 +683,8 @@ export function CommunityHubClient() {
               onClick={() => setOnlyFree((prev) => !prev)}
               className={
                 onlyFree
-                  ? "min-h-10 rounded-xl bg-[#0b5d56] px-3 py-1.5 text-xs font-bold text-white"
-                  : "min-h-10 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                  ? "min-h-11 rounded-xl bg-[#0b5d56] px-3.5 py-2 text-xs font-bold text-white"
+                  : "min-h-11 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
               }
             >
               {strings.filterFree}
@@ -594,13 +692,13 @@ export function CommunityHubClient() {
           </div>
         </div>
 
-        {/* Loading / Error / Cards */}
+        {/* Loading / Error / Map / List */}
         {loading ? (
           <div className="mt-5 grid gap-4 md:grid-cols-2">
             {[1, 2, 3, 4].map((skeleton) => (
               <div
                 key={skeleton}
-                className="h-52 animate-pulse rounded-2xl border border-slate-200 bg-white p-5"
+                className="h-52 motion-safe:animate-pulse rounded-2xl border border-slate-200 bg-white p-5"
               >
                 <div className="h-4 w-1/3 rounded bg-slate-200" />
                 <div className="mt-3 h-5 w-3/4 rounded bg-slate-200" />
@@ -616,7 +714,7 @@ export function CommunityHubClient() {
             role="alert"
             className="mt-5 rounded-2xl border border-red-300 bg-red-50 p-5 text-sm text-red-900"
           >
-            <p className="font-bold">Backend Connection Notice</p>
+            <p className="font-bold">Connection Notice</p>
             <p className="mt-1">{loadError}</p>
           </div>
         ) : filteredResources.length === 0 ? (
@@ -625,199 +723,255 @@ export function CommunityHubClient() {
             <button
               type="button"
               onClick={resetAllFilters}
-              className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-[#0b5d56] px-4 py-2 text-xs font-bold text-white"
+              className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-[#0b5d56] px-4 py-2 text-xs font-bold text-white"
             >
               {strings.clearFilters}
             </button>
           </div>
+        ) : viewMode === "map" ? (
+          <div className="mt-5">
+            <MetroDetroitMap
+              resources={filteredResources}
+              translations={translations}
+              dir={currentLangMeta.dir}
+              callLabel={strings.callAction}
+              directionsLabel={strings.directionsAction}
+              detailsLabel={strings.detailsLabel}
+              onSelectResource={jumpToResourceCard}
+            />
+          </div>
         ) : (
-          <div className="mt-5 grid gap-4 md:grid-cols-2">
-            {filteredResources.map((item) => {
-              const tr = translations[item.id];
-              const isFlagged = Boolean(flaggedIds[item.id]);
-              const isHighlighted = highlightedResourceId === item.id;
-              const isExpanded = Boolean(expandedCards[item.id]);
-              const accentClass = CATEGORY_ACCENT[item.category] ?? "border-s-teal-600";
+          <>
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              {visibleResources.map((item) => {
+                const tr = translations[item.id];
+                const isFlagged = Boolean(flaggedIds[item.id]);
+                const isHighlighted = highlightedResourceId === item.id;
+                const isExpanded = Boolean(expandedCards[item.id]);
+                const accentClass = CATEGORY_ACCENT[item.category] ?? "border-s-teal-600";
+                const safeSrcUrl = safeExternalUrl(item.source_url);
+                const telHref = safeTelHref(item.phone);
+                const isConfidential = Boolean(item.is_confidential_location);
 
-              return (
-                <article
-                  key={item.id}
-                  id={`resource-card-${item.id}`}
-                  className={`flex flex-col justify-between rounded-2xl border border-slate-200 border-s-4 ${accentClass} bg-white p-4 shadow-xs transition sm:p-5 ${
-                    isHighlighted ? "ring-2 ring-[#0b5d56] ring-offset-2" : ""
-                  }`}
-                >
-                  <div>
-                    {/* Location & Eligibility Badges */}
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[0.72rem] font-semibold text-slate-800">
-                        {item.city} · {item.county}
-                      </span>
-                      {item.no_id_required && (
-                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[0.72rem] font-semibold text-emerald-950">
-                          {strings.noIdBadge}
+                return (
+                  <article
+                    key={item.id}
+                    id={`resource-card-${item.id}`}
+                    tabIndex={-1}
+                    className={`flex flex-col justify-between rounded-2xl border border-slate-200 border-s-4 ${accentClass} bg-white p-4 shadow-xs transition sm:p-5 ${
+                      isHighlighted ? "ring-2 ring-[#0b5d56] ring-offset-2" : ""
+                    }`}
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-800">
+                          {item.city} · {item.county}
                         </span>
-                      )}
-                      {item.walk_in && (
-                        <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[0.72rem] font-semibold text-sky-950">
-                          {strings.walkInBadge}
-                        </span>
-                      )}
-                      {item.is_free && (
-                        <span className="rounded-full bg-teal-100 px-2.5 py-0.5 text-[0.72rem] font-semibold text-teal-950">
-                          {strings.freeResourceBadge}
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="mt-2.5 text-base font-extrabold leading-snug text-slate-950 sm:text-lg">
-                      {tr?.title ?? item.org_name}
-                    </h3>
-                    <p className="mt-0.5 text-xs font-medium text-slate-500">
-                      {item.org_name}
-                    </p>
-
-                    <p className="mt-2 text-sm leading-relaxed text-slate-700">
-                      {tr?.plain_summary ?? item.hours_summary}
-                    </p>
-
-                    <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-800">
-                      <p>
-                        <strong className="font-semibold text-slate-950">
-                          {strings.hoursLabel}:
-                        </strong>{" "}
-                        {item.hours_summary}
-                      </p>
-                      <p className="mt-1 text-slate-600">{item.address}</p>
-                    </div>
-
-                    {/* Accessible Disclosure for What to Bring & 3 Steps */}
-                    {(tr?.what_to_bring ||
-                      (tr?.how_to_start_steps && tr.how_to_start_steps.length > 0)) && (
-                      <div className="mt-2.5">
-                        <button
-                          type="button"
-                          aria-expanded={isExpanded}
-                          aria-controls={`steps-panel-${item.id}`}
-                          onClick={() =>
-                            setExpandedCards((prev) => ({
-                              ...prev,
-                              [item.id]: !prev[item.id],
-                            }))
-                          }
-                          className="no-print inline-flex min-h-9 items-center gap-1.5 text-xs font-bold text-[#0b5d56] hover:underline"
-                        >
-                          <span>
-                            {isExpanded ? strings.hideSteps : strings.showSteps}
+                        {item.no_id_required && (
+                          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-950">
+                            {strings.noIdBadge}
                           </span>
-                          <span aria-hidden="true">{isExpanded ? "▴" : "▾"}</span>
-                        </button>
+                        )}
+                        {item.walk_in && (
+                          <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-950">
+                            {strings.walkInBadge}
+                          </span>
+                        )}
+                        {item.is_free && (
+                          <span className="rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-semibold text-teal-950">
+                            {strings.freeResourceBadge}
+                          </span>
+                        )}
+                      </div>
 
-                        <div
-                          id={`steps-panel-${item.id}`}
-                          hidden={!isExpanded}
-                          className="mt-2 space-y-2 rounded-xl border border-slate-200/80 bg-[#f8f7f3] p-3 text-xs text-slate-800"
-                        >
-                          {tr?.what_to_bring && (
-                            <div>
-                              <p className="font-bold text-slate-950">
-                                {strings.whatToBring}
-                              </p>
-                              <p className="mt-0.5">{tr.what_to_bring}</p>
+                      <h3 className="mt-2.5 text-base font-extrabold leading-snug text-slate-950 sm:text-lg">
+                        {tr?.title ?? item.org_name}
+                      </h3>
+                      <p className="mt-0.5 text-xs font-medium text-slate-600">
+                        {item.org_name}
+                      </p>
+
+                      <p className="mt-2 text-sm leading-relaxed text-slate-700">
+                        {tr?.plain_summary ?? item.hours_summary}
+                      </p>
+
+                      <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-xs text-slate-800">
+                        <p>
+                          <strong className="font-semibold text-slate-950">
+                            {strings.hoursLabel}:
+                          </strong>{" "}
+                          {item.hours_summary}
+                        </p>
+                        <p className="mt-1 text-slate-700">
+                          {isConfidential ? (
+                            strings.confidentialNote
+                          ) : (
+                            <bdi dir="ltr">{item.address}</bdi>
+                          )}
+                        </p>
+                      </div>
+
+                      {/* Print-only contact + steps block so printing `/` never loses phone numbers */}
+                      <div className="mt-2 hidden text-xs text-slate-900 print:block">
+                        {item.phone && (
+                          <p className="font-bold">
+                            {strings.callAction}: <bdi dir="ltr">{item.phone}</bdi>
+                          </p>
+                        )}
+                        <p className="break-all">{safeSrcUrl}</p>
+                        {tr?.what_to_bring && (
+                          <p className="mt-1">
+                            <strong>{strings.whatToBring}:</strong> {tr.what_to_bring}
+                          </p>
+                        )}
+                      </div>
+
+                      {(tr?.what_to_bring ||
+                        (tr?.how_to_start_steps && tr.how_to_start_steps.length > 0)) && (
+                        <div className="no-print mt-2.5">
+                          <button
+                            type="button"
+                            aria-expanded={isExpanded}
+                            aria-controls={`steps-panel-${item.id}`}
+                            onClick={() =>
+                              setExpandedCards((prev) => ({
+                                ...prev,
+                                [item.id]: !prev[item.id],
+                              }))
+                            }
+                            className="inline-flex min-h-10 items-center gap-1.5 text-xs font-bold text-[#0b5d56] hover:underline"
+                          >
+                            <span>
+                              {isExpanded ? strings.hideSteps : strings.showSteps}
+                            </span>
+                            <span aria-hidden="true">{isExpanded ? "▴" : "▾"}</span>
+                          </button>
+
+                          {isExpanded && (
+                            <div
+                              id={`steps-panel-${item.id}`}
+                              className="mt-2 space-y-2 rounded-xl border border-slate-200/80 bg-[#f8f7f3] p-3 text-xs text-slate-800"
+                            >
+                              {tr?.what_to_bring && (
+                                <div>
+                                  <p className="font-bold text-slate-950">
+                                    {strings.whatToBring}
+                                  </p>
+                                  <p className="mt-0.5">{tr.what_to_bring}</p>
+                                </div>
+                              )}
+                              {tr?.how_to_start_steps &&
+                                tr.how_to_start_steps.length > 0 && (
+                                  <div>
+                                    <p className="font-bold text-slate-950">
+                                      {strings.howToStart}
+                                    </p>
+                                    <ol className="mt-1 list-decimal space-y-1 ps-4">
+                                      {tr.how_to_start_steps.map((step, idx) => (
+                                        <li key={idx}>{step}</li>
+                                      ))}
+                                    </ol>
+                                  </div>
+                                )}
                             </div>
                           )}
-                          {tr?.how_to_start_steps &&
-                            tr.how_to_start_steps.length > 0 && (
-                              <div>
-                                <p className="font-bold text-slate-950">
-                                  {strings.howToStart}
-                                </p>
-                                <ol className="mt-1 list-decimal space-y-1 ps-4">
-                                  {tr.how_to_start_steps.map((step, idx) => (
-                                    <li key={idx}>{step}</li>
-                                  ))}
-                                </ol>
-                              </div>
-                            )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="no-print mt-4 border-t border-slate-100 pt-3.5">
+                      <div
+                        className={`grid gap-2 ${
+                          isConfidential ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"
+                        }`}
+                      >
+                        {telHref ? (
+                          <a
+                            href={telHref}
+                            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0b5d56] px-3 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-[#084742]"
+                          >
+                            <span>{strings.callAction}:</span>
+                            <bdi dir="ltr">{item.phone}</bdi>
+                          </a>
+                        ) : (
+                          <a
+                            href={safeSrcUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0b5d56] px-3 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-[#084742]"
+                          >
+                            {strings.officialSource}
+                          </a>
+                        )}
+
+                        {!isConfidential && (
+                          <a
+                            href={mapsDirectionUrl(item.address, item.org_name)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 transition hover:bg-slate-50"
+                          >
+                            {strings.directionsAction}
+                          </a>
+                        )}
+                      </div>
+
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                        <div className="flex items-center gap-3">
+                          <a
+                            href={safeSrcUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-9 items-center font-semibold text-slate-700 underline underline-offset-2 hover:text-[#0b5d56]"
+                          >
+                            {strings.officialSource}
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyShare(item, tr)}
+                            className="inline-flex min-h-9 items-center font-semibold text-slate-700 underline underline-offset-2 hover:text-[#0b5d56]"
+                          >
+                            {copiedId === item.id
+                              ? strings.copiedNotice
+                              : strings.shareAction}
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <span>
+                            {strings.verifiedLabel}:{" "}
+                            <strong className="font-semibold text-slate-800">
+                              {formatVerifiedDate(item.last_verified_at, lang)}
+                            </strong>
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isFlagged}
+                            onClick={() => handleFlagOutdated(item.id)}
+                            className="min-h-9 font-medium text-slate-600 underline underline-offset-2 hover:text-red-700 disabled:text-emerald-700 disabled:no-underline"
+                          >
+                            {isFlagged ? strings.flaggedThanks : strings.flagOutdated}
+                          </button>
                         </div>
                       </div>
-                    )}
-                  </div>
-
-                  {/* Thumb-friendly Primary Actions (44px+ targets on mobile) */}
-                  <div className="mt-4 border-t border-slate-100 pt-3.5">
-                    <div className="no-print grid grid-cols-2 gap-2">
-                      {item.phone ? (
-                        <a
-                          href={`tel:${item.phone.replace(/[^\d+]/g, "")}`}
-                          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0b5d56] px-3 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-[#084742]"
-                        >
-                          {strings.callAction} · {item.phone}
-                        </a>
-                      ) : (
-                        <a
-                          href={item.source_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0b5d56] px-3 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-[#084742]"
-                        >
-                          {strings.officialSource}
-                        </a>
-                      )}
-
-                      <a
-                        href={mapsUrl(item.address, item.org_name)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 transition hover:bg-slate-50"
-                      >
-                        {strings.directionsAction}
-                      </a>
                     </div>
+                  </article>
+                );
+              })}
+            </div>
 
-                    <div className="no-print mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-                      <div className="flex items-center gap-3">
-                        <a
-                          href={item.source_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex min-h-8 items-center font-semibold text-slate-700 underline underline-offset-2 hover:text-[#0b5d56]"
-                        >
-                          {strings.officialSource}
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => handleCopyShare(item, tr)}
-                          className="inline-flex min-h-8 items-center font-semibold text-slate-700 underline underline-offset-2 hover:text-[#0b5d56]"
-                        >
-                          {copiedId === item.id
-                            ? strings.copiedNotice
-                            : strings.shareAction}
-                        </button>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <span>
-                          {strings.verifiedLabel}:{" "}
-                          <strong className="font-semibold text-slate-800">
-                            {formatVerifiedDate(item.last_verified_at, lang)}
-                          </strong>
-                        </span>
-                        <button
-                          type="button"
-                          disabled={isFlagged}
-                          onClick={() => handleFlagOutdated(item.id)}
-                          className="min-h-8 font-medium text-slate-500 underline underline-offset-2 hover:text-red-700 disabled:text-emerald-700 disabled:no-underline"
-                        >
-                          {isFlagged ? strings.flaggedThanks : strings.flagOutdated}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+            {visibleResources.length < filteredResources.length && (
+              <div className="no-print mt-6 text-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAllCards(true)}
+                  className="inline-flex min-h-12 items-center rounded-2xl border-2 border-[#0b5d56] bg-white px-6 py-2.5 text-sm font-bold text-[#0b5d56] shadow-xs transition hover:bg-teal-50"
+                >
+                  {strings.showMorePrefix} ({filteredResources.length})
+                </button>
+              </div>
+            )}
+          </>
         )}
       </section>
     </AppShell>

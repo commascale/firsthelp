@@ -1,5 +1,12 @@
 import type { CategoryCode, LangCode } from "./config";
 
+export interface LocalizedEmergencyContact {
+  id: string;
+  label: string;
+  tel: string;
+  desc: string;
+}
+
 export interface UIStrings {
   skipToContent: string;
   tagline: string;
@@ -7,6 +14,7 @@ export interface UIStrings {
   heroSubtitle: string;
   anonymousBadge: string;
   freeBadge: string;
+  quickExit: string;
   navHub: string;
   navSearch: string;
   navSubmit: string;
@@ -16,6 +24,8 @@ export interface UIStrings {
   crisisSubtext: string;
   crisisMoreLines: string;
   crisisHideLines: string;
+  crisis988Short: string;
+  crisisContacts: readonly LocalizedEmergencyContact[];
   universalSearchLabel: string;
   universalSearchPlaceholder: string;
   universalSearchSearching: string;
@@ -30,6 +40,10 @@ export interface UIStrings {
   starterPathsSubtitle: string;
   printChecklist: string;
   directoryTitle: string;
+  listView: string;
+  mapView: string;
+  detailsLabel: string;
+  showMorePrefix: string;
   allCounties: string;
   allCategories: string;
   filterNoId: string;
@@ -40,6 +54,7 @@ export interface UIStrings {
   noIdBadge: string;
   walkInBadge: string;
   freeResourceBadge: string;
+  confidentialNote: string;
   showSteps: string;
   hideSteps: string;
   whatToBring: string;
@@ -64,9 +79,10 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     tagline: "Anonymous · Multilingual · Verified Local Help",
     heroTitle: "Where do I start? Free, verified local help — no login required.",
     heroSubtitle:
-      "Plain-language guides and verified Metro Detroit services for newcomers, free food drives, addiction recovery, shelter, and legal aid.",
+      "Plain-language guides and verified Metro Detroit services for newcomers, free food drives, addiction recovery, shelter, free clinics, and legal aid.",
     anonymousBadge: "100% Anonymous",
-    freeBadge: "5 Languages · $0/View",
+    freeBadge: "5 Languages",
+    quickExit: "Quick Exit",
     navHub: "Hub",
     navSearch: "Search",
     navSubmit: "Post",
@@ -76,6 +92,13 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     crisisSubtext: "Free, confidential, available right now — no account or ID needed.",
     crisisMoreLines: "All 24/7 lines",
     crisisHideLines: "Hide",
+    crisis988Short: "988 Crisis",
+    crisisContacts: [
+      { id: "911", label: "911", tel: "911", desc: "Immediate danger or overdose emergency" },
+      { id: "988", label: "988 Crisis Lifeline", tel: "988", desc: "Call or text 24/7 — free & confidential" },
+      { id: "samhsa", label: "SAMHSA: 1-800-662-4357", tel: "18006624357", desc: "24/7 addiction & mental health referrals" },
+      { id: "dv", label: "DV Hotline: 1-800-799-7233", tel: "18007997233", desc: "24/7 confidential domestic safety help" },
+    ],
     universalSearchLabel: "Universal search across services, guides, ZIP codes, and all 5 languages",
     universalSearchPlaceholder: "Search anything: food, 48120, Narcan, Dearborn, no ID, طعام...",
     universalSearchSearching: "Searching verified directory across all 5 languages...",
@@ -85,11 +108,15 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     searchGroupServices: "Verified Local Services",
     searchGroupLocations: "Cities & ZIP Codes",
     quickSearchesLabel: "Try a quick search:",
-    quickSearches: ["Free food", "48120", "No ID", "Narcan", "Shelter", "Eviction"],
+    quickSearches: ["Free food", "48120", "No ID", "Narcan", "Shelter", "Clinic"],
     starterPathsTitle: "Guided Starter Paths",
     starterPathsSubtitle: "Swipe or tap your situation for a clear 3-step roadmap.",
     printChecklist: "Print Guide",
     directoryTitle: "Verified Metro Detroit Directory",
+    listView: "List",
+    mapView: "Map",
+    detailsLabel: "Details",
+    showMorePrefix: "Show all",
     allCounties: "All Counties",
     allCategories: "All Needs",
     filterNoId: "No ID Needed",
@@ -101,12 +128,13 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
       food: "Food & Pantries",
       addiction: "Addiction & Recovery",
       housing: "Shelter & Housing",
-      legal: "Legal Aid",
       health: "Free Health",
+      legal: "Legal Aid",
     },
     noIdBadge: "No ID Needed",
     walkInBadge: "Walk-In",
     freeResourceBadge: "Free",
+    confidentialNote: "Confidential / phone or mail service — address shared privately by phone",
     showSteps: "What to bring & 3 steps",
     hideSteps: "Hide steps",
     whatToBring: "What to bring",
@@ -123,16 +151,17 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     loadingDb: "Connecting to Serverless PostgreSQL...",
     emptyState: "No verified resources match these filters. Try resetting filters or searching broadly.",
     footerNote:
-      "Built on AWS Amplify Gen 3 (Serverless PostgreSQL 17 + Better Auth + RLS). Browsing stays 100% anonymous; posting requires verified login.",
+      "Built on AWS Amplify Gen 3 (Serverless PostgreSQL 17 + Better Auth + RLS). Browsing stays 100% anonymous; posting requires authorized login.",
   },
   ar: {
     skipToContent: "انتقل إلى المحتوى الرئيسي",
     tagline: "مجهول الهوية · متعدد اللغات · مساعدة محلية موثّقة",
     heroTitle: "من أين أبدأ؟ مساعدة محلية مجانية وموثّقة — دون تسجيل دخول.",
     heroSubtitle:
-      "أدلة بلغة بسيطة وخدمات موثّقة في ديترويت الكبرى للقادمين الجدد، وتوزيع الطعام المجاني، والتعافي من الإدمان، والمأوى، والمساعدة القانونية.",
+      "أدلة بلغة بسيطة وخدمات موثّقة في ديترويت الكبرى للقادمين الجدد، وتوزيع الطعام المجاني، والتعافي من الإدمان، والمأوى، والعيادات المجانية، والمساعدة القانونية.",
     anonymousBadge: "مجهول 100%",
     freeBadge: "5 لغات فورية",
+    quickExit: "خروج سريع",
     navHub: "الرئيسية",
     navSearch: "بحث",
     navSubmit: "نشر",
@@ -142,6 +171,13 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     crisisSubtext: "مجاني وسري ومتاح فوراً — دون حساب أو هوية.",
     crisisMoreLines: "كل خطوط الطوارئ",
     crisisHideLines: "إخفاء",
+    crisis988Short: "خط الأزمات 988",
+    crisisContacts: [
+      { id: "911", label: "911", tel: "911", desc: "خطر فوري أو طوارئ الجرعة الزائدة" },
+      { id: "988", label: "خط الأزمات 988", tel: "988", desc: "اتصال أو رسالة 24/7 — مجاني وسري" },
+      { id: "samhsa", label: "SAMHSA: 1-800-662-4357", tel: "18006624357", desc: "إحالات الإدمان والصحة النفسية 24/7" },
+      { id: "dv", label: "العنف الأسري: 1-800-799-7233", tel: "18007997233", desc: "دعم أمان سري على مدار الساعة 24/7" },
+    ],
     universalSearchLabel: "بحث شامل في الخدمات والأدلة والرموز البريدية وبكل اللغات الخمس",
     universalSearchPlaceholder: "ابحث عن أي شيء: طعام، 48120، ديربورن، مأوى، بدون هوية...",
     universalSearchSearching: "جارٍ البحث الشامل في جميع اللغات...",
@@ -151,11 +187,15 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     searchGroupServices: "الخدمات المحلية الموثّقة",
     searchGroupLocations: "المدن والرموز البريدية",
     quickSearchesLabel: "بحث سريع:",
-    quickSearches: ["طعام", "48120", "بدون هوية", "مأوى", "ناركان", "إخلاء"],
+    quickSearches: ["طعام", "48120", "بدون هوية", "مأوى", "ناركان", "عيادة"],
     starterPathsTitle: "مسارات البداية الموجّهة",
     starterPathsSubtitle: "اختر وضعك للحصول على خطة واضحة من 3 خطوات قابلة للطباعة.",
     printChecklist: "طباعة الدليل",
     directoryTitle: "دليل ديترويت الكبرى الموثّق",
+    listView: "قائمة",
+    mapView: "خريطة",
+    detailsLabel: "التفاصيل",
+    showMorePrefix: "عرض الكل",
     allCounties: "جميع المقاطعات",
     allCategories: "جميع الاحتياجات",
     filterNoId: "بدون هوية",
@@ -167,12 +207,13 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
       food: "طعام ومخازن غذائية",
       addiction: "التعافي من الإدمان",
       housing: "المأوى والسكن",
-      legal: "مساعدة قانونية",
       health: "رعاية صحية مجانية",
+      legal: "مساعدة قانونية",
     },
     noIdBadge: "بدون هوية",
     walkInBadge: "حضور مباشر",
     freeResourceBadge: "مجاني",
+    confidentialNote: "خدمة سرية أو هاتفية — يُشارك العنوان بخصوصية عبر الهاتف",
     showSteps: "ماذا تحضر و 3 خطوات للبدء",
     hideSteps: "إخفاء الخطوات",
     whatToBring: "ماذا تحضر معك",
@@ -196,9 +237,10 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     tagline: "Anónimo · Multilingüe · Ayuda Local Verificada",
     heroTitle: "¿Por dónde empiezo? Ayuda local gratuita y verificada — sin cuenta.",
     heroSubtitle:
-      "Guías claras y servicios verificados en Metro Detroit para recién llegados, alimentos gratis, recuperación de adicciones, refugio y ayuda legal.",
+      "Guías claras y servicios verificados en Metro Detroit para recién llegados, alimentos gratis, recuperación de adicciones, refugio, clínicas gratuitas y ayuda legal.",
     anonymousBadge: "100% Anónimo",
     freeBadge: "5 Idiomas",
+    quickExit: "Salida Rápida",
     navHub: "Inicio",
     navSearch: "Buscar",
     navSubmit: "Publicar",
@@ -208,6 +250,13 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     crisisSubtext: "Gratis, confidencial y disponible ahora — sin cuenta ni identificación.",
     crisisMoreLines: "Todas las líneas",
     crisisHideLines: "Ocultar",
+    crisis988Short: "Crisis 988",
+    crisisContacts: [
+      { id: "911", label: "911", tel: "911", desc: "Peligro inmediato o emergencia por sobredosis" },
+      { id: "988", label: "Línea de Crisis 988", tel: "988", desc: "Llame o envíe texto 24/7 — gratis y confidencial" },
+      { id: "samhsa", label: "SAMHSA: 1-800-662-4357", tel: "18006624357", desc: "Referencias 24/7 de adicciones y salud mental" },
+      { id: "dv", label: "Violencia Doméstica: 1-800-799-7233", tel: "18007997233", desc: "Apoyo confidencial de seguridad 24/7" },
+    ],
     universalSearchLabel: "Búsqueda universal en servicios, guías, códigos postales y 5 idiomas",
     universalSearchPlaceholder: "Busque lo que necesite: alimentos, 48120, Narcan, Dearborn, sin ID...",
     universalSearchSearching: "Buscando en todo el directorio multilingüe...",
@@ -217,11 +266,15 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     searchGroupServices: "Servicios Locales Verificados",
     searchGroupLocations: "Ciudades y Códigos Postales",
     quickSearchesLabel: "Búsqueda rápida:",
-    quickSearches: ["Alimentos", "48120", "Sin ID", "Narcan", "Refugio", "Desalojo"],
+    quickSearches: ["Alimentos", "48120", "Sin ID", "Narcan", "Refugio", "Clínica"],
     starterPathsTitle: "Guías Paso a Paso",
     starterPathsSubtitle: "Deslice o elija su situación para ver 3 pasos claros.",
     printChecklist: "Imprimir Guía",
     directoryTitle: "Directorio Verificado de Metro Detroit",
+    listView: "Lista",
+    mapView: "Mapa",
+    detailsLabel: "Detalles",
+    showMorePrefix: "Ver todos",
     allCounties: "Todos los Condados",
     allCategories: "Todas las Necesidades",
     filterNoId: "Sin ID",
@@ -233,12 +286,13 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
       food: "Alimentos",
       addiction: "Adicciones y Recuperación",
       housing: "Refugio y Vivienda",
-      legal: "Ayuda Legal",
       health: "Salud Gratuita",
+      legal: "Ayuda Legal",
     },
     noIdBadge: "Sin ID",
     walkInBadge: "Sin Cita",
     freeResourceBadge: "Gratis",
+    confidentialNote: "Ubicación confidencial o línea telefónica — dirección solo por teléfono",
     showSteps: "Qué llevar y 3 pasos",
     hideSteps: "Ocultar pasos",
     whatToBring: "Qué llevar",
@@ -262,9 +316,10 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     tagline: "Anonimno · Višejezično · Provjerena Lokalna Pomoć",
     heroTitle: "Odakle da počnem? Besplatna, provjerena lokalna pomoć — bez prijave.",
     heroSubtitle:
-      "Jednostavni vodiči i provjerene organizacije u Metro Detroitu za nove stanovnike, besplatnu hranu, oporavak od ovisnosti, sklonište i pravnu pomoć.",
+      "Jednostavni vodiči i provjerene organizacije u Metro Detroitu za nove stanovnike, besplatnu hranu, oporavak od ovisnosti, sklonište, besplatne klinike i pravnu pomoć.",
     anonymousBadge: "100% Anonimno",
     freeBadge: "5 Jezika",
+    quickExit: "Brzi Izlaz",
     navHub: "Početna",
     navSearch: "Pretraga",
     navSubmit: "Objavi",
@@ -274,6 +329,13 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     crisisSubtext: "Besplatno, povjerljivo i dostupno odmah — bez naloga i lične karte.",
     crisisMoreLines: "Sve 24/7 linije",
     crisisHideLines: "Sakrij",
+    crisis988Short: "988 Krizna",
+    crisisContacts: [
+      { id: "911", label: "911", tel: "911", desc: "Neposredna opasnost ili hitno predoziranje" },
+      { id: "988", label: "988 Krizna Linija", tel: "988", desc: "Poziv ili SMS 24/7 — besplatno i povjerljivo" },
+      { id: "samhsa", label: "SAMHSA: 1-800-662-4357", tel: "18006624357", desc: "24/7 podrška za ovisnosti i mentalno zdravlje" },
+      { id: "dv", label: "Porodično nasilje: 1-800-799-7233", tel: "18007997233", desc: "24/7 povjerljiva zaštita i sigurne kuće" },
+    ],
     universalSearchLabel: "Univerzalna pretraga kroz servise, vodiče, poštanske brojeve i 5 jezika",
     universalSearchPlaceholder: "Pretražite sve: hrana, 48120, Narcan, Dearborn, bez lične...",
     universalSearchSearching: "Pretraživanje provjerenog imenika na 5 jezika...",
@@ -283,11 +345,15 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     searchGroupServices: "Provjerene Lokalne Usluge",
     searchGroupLocations: "Gradovi i Poštanski Brojevi",
     quickSearchesLabel: "Brza pretraga:",
-    quickSearches: ["Hrana", "48120", "No ID", "Narcan", "Sklonište", "Deložacija"],
+    quickSearches: ["Hrana", "48120", "No ID", "Narcan", "Sklonište", "Klinika"],
     starterPathsTitle: "Vodiči za Prve Korake",
     starterPathsSubtitle: "Odaberite situaciju za jasan plan u 3 koraka.",
     printChecklist: "Isprintaj Vodič",
     directoryTitle: "Provjereni Imenik za Metro Detroit",
+    listView: "Lista",
+    mapView: "Mapa",
+    detailsLabel: "Detalji",
+    showMorePrefix: "Prikaži sve",
     allCounties: "Svi Okruzi",
     allCategories: "Sve Potrebe",
     filterNoId: "Bez Lične",
@@ -299,12 +365,13 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
       food: "Hrana i Paketi",
       addiction: "Oporavak od Ovisnosti",
       housing: "Sklonište i Stanovanje",
-      legal: "Pravna Pomoć",
       health: "Besplatno Zdravstvo",
+      legal: "Pravna Pomoć",
     },
     noIdBadge: "Bez Lične",
     walkInBadge: "Bez Najave",
     freeResourceBadge: "Besplatno",
+    confidentialNote: "Povjerljiva lokacija ili telefonska usluga — adresa se daje telefonom",
     showSteps: "Šta ponijeti i 3 koraka",
     hideSteps: "Sakrij korake",
     whatToBring: "Šta ponijeti",
@@ -328,9 +395,10 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     tagline: "গোপনীয় · বহুভাষিক · যাচাইকৃত স্থানীয় সহায়তা",
     heroTitle: "কোথা থেকে শুরু করব? বিনামূল্যে, যাচাইকৃত স্থানীয় সহায়তা — লগইন ছাড়াই।",
     heroSubtitle:
-      "নতুন অভিবাসী, বিনামূল্যে খাবার, আসক্তি নিরাময়, জরুরি আশ্রয় এবং আইনি সহায়তার জন্য মেট্রো ডেট্রয়েটের সহজ ও যাচাইকৃত নির্দেশিকা।",
+      "নতুন অভিবাসী, বিনামূল্যে খাবার, আসক্তি নিরাময়, জরুরি আশ্রয়, ফ্রি ক্লিনিক এবং আইনি সহায়তার জন্য মেট্রো ডেট্রয়েটের সহজ ও যাচাইকৃত নির্দেশিকা।",
     anonymousBadge: "১০০% গোপনীয়",
     freeBadge: "৫টি ভাষা",
+    quickExit: "দ্রুত বের হন",
     navHub: "হোম",
     navSearch: "খুঁজুন",
     navSubmit: "পোস্ট",
@@ -340,6 +408,13 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     crisisSubtext: "বিনামূল্যে ও গোপনীয় — কোনো অ্যাকাউন্ট বা পরিচয়পত্র লাগবে না।",
     crisisMoreLines: "সব ২৪/৭ হেল্পলাইন",
     crisisHideLines: "লুকান",
+    crisis988Short: "৯৮৮ ক্রাইসিস",
+    crisisContacts: [
+      { id: "911", label: "911", tel: "911", desc: "তাৎক্ষণিক বিপদ বা ওভারডোজ জরুরি অবস্থা" },
+      { id: "988", label: "988 ক্রাইসিস লাইফলাইন", tel: "988", desc: "২৪/৭ কল বা টেক্সট — বিনামূল্যে ও গোপনীয়" },
+      { id: "samhsa", label: "SAMHSA: 1-800-662-4357", tel: "18006624357", desc: "২৪/৭ আসক্তি ও মানসিক স্বাস্থ্য রেফারেল" },
+      { id: "dv", label: "পারিবারিক সহিংসতা: 1-800-799-7233", tel: "18007997233", desc: "২৪/৭ গোপনীয় নিরাপত্তা সহায়তা" },
+    ],
     universalSearchLabel: "সব সেবা, গাইড, জিপ কোড এবং ৫টি ভাষায় সার্বজনীন অনুসন্ধান",
     universalSearchPlaceholder: "যেকোনো কিছু খুঁজুন: খাবার, 48120, নারকান, Dearborn, আশ্রয়...",
     universalSearchSearching: "৫টি ভাষায় যাচাইকৃত তালিকা অনুসন্ধান হচ্ছে...",
@@ -349,11 +424,15 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     searchGroupServices: "যাচাইকৃত স্থানীয় সেবা",
     searchGroupLocations: "শহর ও জিপ কোড",
     quickSearchesLabel: "দ্রুত খুঁজুন:",
-    quickSearches: ["খাবার", "48120", "No ID", "নারকান", "আশ্রয়", "উচ্ছেদ"],
+    quickSearches: ["খাবার", "48120", "No ID", "নারকান", "আশ্রয়", "ক্লিনিক"],
     starterPathsTitle: "ধাপে ধাপে শুরুর পথনির্দেশ",
     starterPathsSubtitle: "আপনার পরিস্থিতি বেছে নিন এবং ৩ ধাপের সহজ তালিকা দেখুন।",
     printChecklist: "গাইড প্রিন্ট করুন",
     directoryTitle: "মেট্রো ডেট্রয়েটের যাচাইকৃত তালিকা",
+    listView: "তালিকা",
+    mapView: "মানচিত্র",
+    detailsLabel: "বিস্তারিত",
+    showMorePrefix: "সব দেখুন",
     allCounties: "সব কাউন্টি",
     allCategories: "সব সহায়তা",
     filterNoId: "আইডি লাগে না",
@@ -365,12 +444,13 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
       food: "খাবার ও প্যান্ট্রি",
       addiction: "আসক্তি ও নিরাময়",
       housing: "আশ্রয় ও আবাসন",
-      legal: "আইনি সহায়তা",
       health: "বিনামূল্যে চিকিৎসা",
+      legal: "আইনি সহায়তা",
     },
     noIdBadge: "আইডি লাগে না",
     walkInBadge: "সরাসরি প্রবেশ",
     freeResourceBadge: "বিনামূল্যে",
+    confidentialNote: "গোপনীয় অবস্থান বা ফোন সেবা — ঠিকানা ফোনে ব্যক্তিগতভাবে জানানো হয়",
     showSteps: "সাথে যা আনবেন ও ৩ ধাপ",
     hideSteps: "ধাপ লুকান",
     whatToBring: "সাথে যা আনবেন",

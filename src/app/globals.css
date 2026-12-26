@@ -11,13 +11,15 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI",
-    "Noto Sans Arabic", "Noto Sans Bengali", sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-sans: var(--font-geist-sans), var(--font-noto-arabic),
+    var(--font-noto-bengali), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-html {
-  scroll-behavior: smooth;
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 body {
@@ -45,7 +47,6 @@ p {
   outline-offset: 2px;
 }
 
-/* Smooth horizontal snap rails on mobile without ugly scrollbars */
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -55,11 +56,26 @@ p {
 }
 
 @media print {
+  @page {
+    margin: 0.5in;
+  }
   .no-print {
     display: none !important;
   }
   body {
     background: #ffffff !important;
     color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  h2,
+  h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  article,
+  li {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

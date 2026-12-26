@@ -8,19 +8,37 @@ import {
   type ResourceRow,
   type VerifierProfileRow,
 } from "@/lib/backend";
+import { clearCachedBundle } from "@/lib/hubData";
+import { revalidateHubCache } from "@/app/actions";
 import { AppShell } from "@/components/AppShell";
 import { AuthGateCard, type AuthenticatedUser } from "@/components/AuthGateCard";
 
-function slugify(input: string): string {
-  return (
-    input
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 48) +
-    "-" +
-    Date.now().toString(36).slice(-4)
-  );
+const CITY_DEFAULT_COORDS: Record<string, [number, number]> = {
+  detroit: [42.3314, -83.0458],
+  dearborn: [42.3223, -83.1763],
+  hamtramck: [42.3928, -83.0496],
+  warren: [42.5145, -83.0147],
+  "sterling heights": [42.5803, -83.0302],
+  pontiac: [42.6389, -83.291],
+  "oak park": [42.4595, -83.1827],
+  "clinton township": [42.5869, -82.9199],
+  "mount clemens": [42.5973, -82.878],
+  troy: [42.6064, -83.1498],
+  plymouth: [42.3714, -83.4702],
+  wayne: [42.2814, -83.3863],
+};
+
+function formatDateDetroit(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "America/Detroit",
+    }).format(new Date(iso));
+  } catch {
+    return iso.slice(0, 10);
+  }
 }
 
 export default function VerifyPortalPage() {
@@ -31,11 +49,14 @@ export default function VerifyPortalPage() {
   const [submissions, setSubmissions] = useState<IngestionSubmissionRow[]>([]);
   const [resources, setResources] = useState<ResourceRow[]>([]);
   const [portalMessage, setPortalMessage] = useState<string | null>(null);
+  const [portalError, setPortalError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
 
   const isVerifier = profile?.role === "verifier" || profile?.role === "admin";
+  const pendingCount = submissions.filter((s) => s.moderation_status === "pending").length;
 
   const loadModeratorData = useCallback(async () => {
+    setPortalError(null);
     const backend = getBackend();
     const [subRes, resRes] = await Promise.all([
       backend
@@ -44,19 +65,25 @@ export default function VerifyPortalPage() {
           "id, submitted_by, input_type, org_name, category, city, county, address, phone, hours_summary, is_free, no_id_required, walk_in, languages_spoken, raw_text, source_url, moderation_status, published_resource_id, created_at"
         )
         .order("created_at", { ascending: false })
-        .limit(25),
+        .limit(30),
       backend
         .from("resources")
         .select(
-          "id, slug, org_name, category, address, city, county, state, phone, website_url, source_url, source_type, hours_summary, is_free, no_id_required, walk_in, languages_spoken, status, last_verified_at"
+          "id, slug, org_name, category, address, city, county, state, lat, lng, is_confidential_location, phone, website_url, source_url, source_type, hours_summary, is_free, no_id_required, walk_in, languages_spoken, status, last_verified_at"
         )
-        .order("last_verified_at", { ascending: false }),
+        .order("last_verified_at", { ascending: false })
+        .limit(60),
     ]);
 
-    if (!subRes.error) {
+    if (subRes.error) {
+      setPortalError(subRes.error.message || "Could not load submissions queue.");
+    } else {
       setSubmissions((subRes.data ?? []) as IngestionSubmissionRow[]);
     }
-    if (!resRes.error) {
+
+    if (resRes.error) {
+      setPortalError(resRes.error.message || "Could not load directory resources.");
+    } else {
       setResources((resRes.data ?? []) as ResourceRow[]);
     }
   }, []);
@@ -99,39 +126,13 @@ export default function VerifyPortalPage() {
     setSubmissions([]);
     setResources([]);
     setPortalMessage("Signed out.");
-  }
-
-  async function handleEnableVerifierRole() {
-    if (!user) return;
-    setPortalMessage(null);
-    const backend = getBackend();
-    const { data, error } = await backend
-      .from("verifier_profiles")
-      .upsert(
-        {
-          user_id: user.id,
-          display_name: profile?.display_name || user.name || user.email || "Verifier",
-          organization: profile?.organization || "Community Verifier",
-          role: "verifier",
-        },
-        { onConflict: "user_id" }
-      )
-      .select("user_id, display_name, organization, role, created_at")
-      .single();
-
-    if (error) {
-      setPortalMessage(error.message || "Could not enable verifier role.");
-      return;
-    }
-
-    setProfile(data as VerifierProfileRow);
-    setPortalMessage("Verifier role enabled — you can now approve & publish submissions live.");
-    await loadModeratorData();
+    setPortalError(null);
   }
 
   async function handleVerifyOpenToday(resourceId: number, orgName: string) {
     setBusyId(resourceId);
     setPortalMessage(null);
+    setPortalError(null);
     try {
       const backend = getBackend();
       const nowIso = new Date().toISOString();
@@ -149,13 +150,15 @@ export default function VerifyPortalPage() {
       ]);
 
       if (logRes.error || updRes.error) {
-        setPortalMessage(
+        setPortalError(
           logRes.error?.message || updRes.error?.message || "Update failed."
         );
         return;
       }
 
-      setPortalMessage(`Confirmed "${orgName}" open today — audit log recorded.`);
+      clearCachedBundle();
+      await revalidateHubCache().catch(() => {});
+      setPortalMessage(`Confirmed "${orgName}" open today — audit log recorded and cache refreshed.`);
       await loadModeratorData();
     } finally {
       setBusyId(null);
@@ -166,81 +169,29 @@ export default function VerifyPortalPage() {
     if (!user) return;
     setBusyId(sub.id);
     setPortalMessage(null);
+    setPortalError(null);
 
     try {
       const backend = getBackend();
-      const newSlug = slugify(sub.org_name);
+      const [lat, lng] =
+        CITY_DEFAULT_COORDS[sub.city.trim().toLowerCase()] ?? [42.3314, -83.0458];
 
-      // 1. Insert verified resource into public.resources
-      const resInsert = await backend
-        .from("resources")
-        .insert({
-          slug: newSlug,
-          org_name: sub.org_name,
-          category: sub.category,
-          address: sub.address || `${sub.city}, MI`,
-          city: sub.city,
-          county: sub.county === "Other" ? "Wayne" : sub.county,
-          state: "MI",
-          phone: sub.phone,
-          website_url: sub.source_url,
-          source_url: sub.source_url || "https://www.mi211.org/",
-          source_type:
-            sub.input_type === "municipal_url"
-              ? "municipal"
-              : sub.input_type === "social_post" || sub.input_type === "flyer_image"
-                ? "social_flyer"
-                : "nonprofit_site",
-          hours_summary: sub.hours_summary || "Check official source for hours",
-          is_free: sub.is_free,
-          no_id_required: sub.no_id_required,
-          walk_in: sub.walk_in,
-          languages_spoken: sub.languages_spoken?.length ? sub.languages_spoken : ["en"],
-          status: "verified",
-          last_verified_at: new Date().toISOString(),
-          created_by: user.id,
-        })
-        .select("id")
-        .single();
+      // Atomic server-side transaction via SECURITY INVOKER RPC
+      const { error } = await backend.rpc("approve_submission", {
+        p_submission_id: sub.id,
+        p_lat: lat,
+        p_lng: lng,
+      });
 
-      if (resInsert.error || !resInsert.data) {
-        setPortalMessage(resInsert.error?.message || "Could not publish resource.");
+      if (error) {
+        setPortalError(error.message || "Could not approve and publish submission.");
         return;
       }
 
-      const newResourceId = (resInsert.data as { id: number }).id;
-
-      // 2. Insert base English translation + mark submission approved + log audit entry
-      await Promise.all([
-        backend.from("resource_translations").insert({
-          resource_id: newResourceId,
-          lang: "en",
-          title: sub.org_name,
-          plain_summary: sub.raw_text,
-          what_to_bring: sub.no_id_required
-            ? "No ID required."
-            : "Call or check the official source link for any required documents.",
-          how_to_start_steps: [
-            sub.phone ? `Call ${sub.phone} or visit ${sub.address || sub.city}` : `Visit ${sub.address || sub.city}`,
-            `Hours: ${sub.hours_summary || "Check official source"}`,
-          ],
-        }),
-        backend
-          .from("ingestion_submissions")
-          .update({
-            moderation_status: "approved",
-            published_resource_id: newResourceId,
-          })
-          .eq("id", sub.id),
-        backend.from("verification_logs").insert({
-          resource_id: newResourceId,
-          action: "approved",
-          note: `Approved and published from submission #${sub.id}`,
-        }),
-      ]);
-
+      clearCachedBundle();
+      await revalidateHubCache().catch(() => {});
       setPortalMessage(
-        `Approved & published "${sub.org_name}" live to the directory and Universal Search!`
+        `Approved & published "${sub.org_name}" atomically — live now on the directory, map, and Universal Search!`
       );
       await loadModeratorData();
     } finally {
@@ -251,6 +202,7 @@ export default function VerifyPortalPage() {
   async function handleReject(sub: IngestionSubmissionRow) {
     setBusyId(sub.id);
     setPortalMessage(null);
+    setPortalError(null);
     try {
       const backend = getBackend();
       const { error } = await backend
@@ -259,7 +211,7 @@ export default function VerifyPortalPage() {
         .eq("id", sub.id);
 
       if (error) {
-        setPortalMessage(error.message || "Could not reject submission.");
+        setPortalError(error.message || "Could not reject submission.");
         return;
       }
 
@@ -279,15 +231,16 @@ export default function VerifyPortalPage() {
               Community & Nonprofit Verifier Portal
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Role-scoped Better Auth + PostgreSQL RLS ensures only authorized verifiers
-              approve flyers and publish live directory updates.
+              Least-privilege Better Auth + PostgreSQL RLS ensures new accounts start as
+              contributors and only administrator-promoted verifiers can publish to the live
+              directory.
             </p>
           </div>
           {user && (
             <button
               type="button"
               onClick={handleSignOut}
-              className="inline-flex min-h-10 items-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
+              className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
             >
               Sign Out
             </button>
@@ -301,9 +254,8 @@ export default function VerifyPortalPage() {
         ) : !user ? (
           <div className="mt-6">
             <AuthGateCard
-              title="Sign in to moderate & verify"
-              subtitle="Sign in or create a Verifier account to approve incoming community flyers and confirm local services are open today."
-              defaultRole="verifier"
+              title="Sign in to Verifier Portal"
+              subtitle="Contributors can inspect their own pending submissions; administrator-approved nonprofit verifiers can atomically publish listings and confirm daily hours."
               onAuthenticated={async (authUser, prof) => {
                 setUser(authUser);
                 setProfile(prof);
@@ -313,25 +265,38 @@ export default function VerifyPortalPage() {
           </div>
         ) : (
           <div className="mt-6 space-y-7">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-teal-200 bg-teal-50/80 px-4 py-3 text-xs text-teal-950">
-              <div>
-                Signed in as{" "}
-                <strong>{profile?.display_name ?? user.name ?? user.email}</strong> (
-                {user.email}) · Role:{" "}
-                <span className="rounded-full bg-teal-200/80 px-2 py-0.5 font-bold uppercase">
-                  {profile?.role ?? "contributor"}
-                </span>
+            <div className="rounded-2xl border border-teal-200 bg-teal-50/80 px-4 py-3 text-xs text-teal-950">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  Signed in as{" "}
+                  <strong>{profile?.display_name ?? user.name ?? user.email}</strong> (
+                  {user.email}) · Role:{" "}
+                  <span className="rounded-full bg-teal-200/80 px-2 py-0.5 font-bold uppercase">
+                    {profile?.role ?? "contributor"}
+                  </span>
+                </div>
               </div>
               {!isVerifier && (
-                <button
-                  type="button"
-                  onClick={handleEnableVerifierRole}
-                  className="inline-flex min-h-9 items-center rounded-xl bg-[#0b5d56] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#084742]"
-                >
-                  Enable Verifier Role
-                </button>
+                <p className="mt-2 text-xs text-teal-900">
+                  Your account has <strong>contributor</strong> privileges (you can post on{" "}
+                  <Link href="/submit" className="font-bold underline">
+                    /submit
+                  </Link>{" "}
+                  and view your own submissions below). To prevent self-escalation,{" "}
+                  <strong>verifier</strong> approval privileges are granted exclusively by an
+                  administrator in PostgreSQL.
+                </p>
               )}
             </div>
+
+            {portalError && (
+              <div
+                role="alert"
+                className="rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-xs font-semibold text-red-950"
+              >
+                {portalError}
+              </div>
+            )}
 
             {portalMessage && (
               <div
@@ -343,15 +308,19 @@ export default function VerifyPortalPage() {
               </div>
             )}
 
-            {/* Pending Community Submissions Queue */}
             <section aria-labelledby="queue-heading">
               <div className="flex items-center justify-between gap-2">
-                <h2 id="queue-heading" className="text-lg font-extrabold text-slate-950">
-                  Community Flyer & Link Queue ({submissions.length})
-                </h2>
+                <div className="flex items-center gap-2">
+                  <h2 id="queue-heading" className="text-lg font-extrabold text-slate-950">
+                    {isVerifier ? "Community Flyer & Link Queue" : "Your Submitted Queue"}
+                  </h2>
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-950">
+                    {pendingCount} pending
+                  </span>
+                </div>
                 <Link
                   href="/submit"
-                  className="inline-flex min-h-9 items-center rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                  className="inline-flex min-h-10 items-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
                 >
                   + New Post
                 </Link>
@@ -359,7 +328,7 @@ export default function VerifyPortalPage() {
 
               {submissions.length === 0 ? (
                 <p className="mt-2.5 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">
-                  No submissions in the queue yet. Try posting a sample flyer on{" "}
+                  No submissions visible yet. Try posting a flyer on{" "}
                   <Link href="/submit" className="font-bold text-[#0b5d56] underline">
                     Post a Flyer
                   </Link>
@@ -381,10 +350,10 @@ export default function VerifyPortalPage() {
                             <span
                               className={
                                 sub.moderation_status === "approved"
-                                  ? "rounded-full bg-emerald-100 px-2.5 py-0.5 text-[0.7rem] font-bold text-emerald-900 uppercase"
+                                  ? "rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-900 uppercase"
                                   : sub.moderation_status === "rejected"
-                                    ? "rounded-full bg-red-100 px-2.5 py-0.5 text-[0.7rem] font-bold text-red-900 uppercase"
-                                    : "rounded-full bg-amber-100 px-2.5 py-0.5 text-[0.7rem] font-bold text-amber-950 uppercase"
+                                    ? "rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-900 uppercase"
+                                    : "rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-950 uppercase"
                               }
                             >
                               {sub.moderation_status}
@@ -405,7 +374,7 @@ export default function VerifyPortalPage() {
                               type="button"
                               disabled={busyId === sub.id}
                               onClick={() => handleApproveAndPublish(sub)}
-                              className="inline-flex min-h-10 items-center rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
+                              className="inline-flex min-h-11 items-center rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
                             >
                               Approve & Publish Live
                             </button>
@@ -413,7 +382,7 @@ export default function VerifyPortalPage() {
                               type="button"
                               disabled={busyId === sub.id}
                               onClick={() => handleReject(sub)}
-                              className="inline-flex min-h-10 items-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+                              className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
                             >
                               Reject
                             </button>
@@ -426,7 +395,6 @@ export default function VerifyPortalPage() {
               )}
             </section>
 
-            {/* Live Directory Freshness Verification */}
             <section aria-labelledby="freshness-heading">
               <h2 id="freshness-heading" className="text-lg font-extrabold text-slate-950">
                 Live Directory Freshness ({resources.length})
@@ -440,8 +408,7 @@ export default function VerifyPortalPage() {
                     <div>
                       <h3 className="text-sm font-bold text-slate-950">{res.org_name}</h3>
                       <p className="text-xs text-slate-600">
-                        {res.city} · Last verified:{" "}
-                        {new Date(res.last_verified_at).toLocaleDateString()}
+                        {res.city} · Last verified: {formatDateDetroit(res.last_verified_at)}
                       </p>
                     </div>
                     {isVerifier && (
@@ -449,7 +416,7 @@ export default function VerifyPortalPage() {
                         type="button"
                         disabled={busyId === res.id}
                         onClick={() => handleVerifyOpenToday(res.id, res.org_name)}
-                        className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-[#0b5d56] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#084742] disabled:opacity-60"
+                        className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-[#0b5d56] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#084742] disabled:opacity-60"
                       >
                         Confirm Open Today
                       </button>

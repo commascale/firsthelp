@@ -2,19 +2,18 @@
 
 Built for the **AWS Builder Center "Amplify Your Ideas" Hackathon** (`#social-good`).
 
-An anonymous, mobile-first, 5-language community help hub anchored in **Metro Detroit / Southeast Michigan** (Wayne, Oakland, and Macomb counties), helping newcomers and residents in crisis find free, verified local help — **no login required**.
+An anonymous, mobile-first, 5-language community help hub anchored in **Metro Detroit / Southeast Michigan** (Wayne, Oakland, and Macomb counties), helping newcomers and residents in crisis find **56 verified local services** — **no login required to browse**.
 
 ## AWS Agent Toolkit Proof
 
 This project was scaffolded, configured, and deployed using the official **AWS Agent Toolkit `aws-amplify` (v3) skill**.  
 Full installation & verification proof: [docs/AMPLIFY_SKILL_PROOF.md](./docs/AMPLIFY_SKILL_PROOF.md)
 
-## Architecture (AWS Amplify Gen 3 — Basic $0 Free Tier)
+## Architecture (AWS Amplify Gen 3)
 
-- **Frontend:** Next.js 16 (App Router, TypeScript, Tailwind CSS) with instant 5-language switching (**English, Arabic RTL, Spanish, Bosnian, Bengali**) and deterministic crisis safety pinning (`911`, `988`, `SAMHSA`, `National DV Hotline`).
-- **Database:** Amplify Gen 3 **Serverless PostgreSQL 17** (`migrations/*.sql`) with **Row-Level Security (RLS)** and PostgREST Data API (`@aws-amplifygen3/backend-client-js`).
-- **Translations:** Pre-cached in `public.resource_translations` and `public.starter_path_translations` so multilingual browsing costs **$0/view**.
-- **Auth:** Amplify Gen 3 **Better Auth** exclusively for the **Community & Nonprofit Verifier Portal** (`/verify`) — help-seekers remain 100% anonymous.
+- **Frontend:** Next.js 16 (App Router, TypeScript, Tailwind CSS) with ISR-cached server-side bundle loading (`get_hub_bundle()`), 0ms 5-language switching (**English, Arabic RTL, Spanish, Bosnian, Bengali**), lazy-loaded interactive Metro Detroit OpenStreetMap view, 1-page printable newcomer packet (`/guide`), survivor-safe Quick Exit, and deterministic crisis pinning (`911`, `988`, `SAMHSA`, `National DV Hotline`).
+- **Database:** Amplify Gen 3 **Serverless PostgreSQL 17** (`migrations/*.sql`) with **strict least-privilege Row-Level Security (RLS)**, `SECURITY INVOKER` cross-language + ZIP-code universal search RPC (`public.universal_search`), and atomic verifier publishing (`public.approve_submission`).
+- **Authentication & Authorization:** Amplify Gen 3 **Better Auth** protects **both** community posting (`/submit`) and verifier moderation (`/verify`). New accounts default to `contributor` (blocked from self-escalation by RLS + column grants); administrators promote trusted nonprofit verifiers via `aws amplifygen3 db query`. Help-seekers remain 100% anonymous.
 
 ## Local Setup (5 Steps)
 
@@ -23,7 +22,7 @@ Full installation & verification proof: [docs/AMPLIFY_SKILL_PROOF.md](./docs/AMP
    ```bash
    npm install
    ```
-3. **Install the AWS Agent Toolkit Amplify skill (optional for contributors):**
+3. **Install the AWS Agent Toolkit Amplify skill:**
    ```bash
    aws agent-toolkit add-skill --skill-name aws-amplify
    ```
@@ -31,10 +30,16 @@ Full installation & verification proof: [docs/AMPLIFY_SKILL_PROOF.md](./docs/AMP
    ```bash
    aws amplifygen3 local run
    ```
-5. **Deploy to AWS Amplify Gen 3 preview (`us-east-2`, Basic $0 Free Tier):**
+5. **Deploy to AWS Amplify Gen 3 preview (`us-east-2`):**
    ```bash
    aws amplifygen3 deploy
    ```
+
+### Promoting a Verified Nonprofit Moderator (Admin-Only)
+
+```bash
+aws amplifygen3 db query "update public.verifier_profiles set role = 'verifier' where user_id = '<USER_ID>'" --env preview
+```
 
 ## License
 
