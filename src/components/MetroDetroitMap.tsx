@@ -61,8 +61,8 @@ export default function MetroDetroitMap({
     if (!el || mapRef.current) return;
 
     const map = L.map(el, {
-      center: [42.42, -83.12],
-      zoom: 10,
+      center: [39.5, -98.35],
+      zoom: 4,
       scrollWheelZoom: false,
     });
 
@@ -129,7 +129,9 @@ export default function MetroDetroitMap({
       root.style.lineHeight = "1.4";
 
       const cityEl = document.createElement("div");
-      cityEl.textContent = `${item.city} · ${item.county}`;
+      cityEl.textContent = `${item.city}, ${item.state}${
+        item.hud_need_tier === "high_priority" ? " · HUD High-Need" : ""
+      }`;
       cityEl.style.fontSize = "12px";
       cityEl.style.fontWeight = "700";
       cityEl.style.color = color;
@@ -195,7 +197,12 @@ export default function MetroDetroitMap({
     }
 
     if (coords.length > 1) {
-      map.fitBounds(L.latLngBounds(coords), { padding: [32, 32], maxZoom: 13 });
+      const statesInView = new Set(mappableResources.map((r) => r.state));
+      if (statesInView.size > 10) {
+        map.setView([39.5, -98.35], 4);
+      } else {
+        map.fitBounds(L.latLngBounds(coords), { padding: [32, 32], maxZoom: 13 });
+      }
     } else if (coords.length === 1) {
       map.setView(coords[0], 13);
     }

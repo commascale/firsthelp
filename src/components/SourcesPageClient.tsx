@@ -25,12 +25,14 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
     let events = 0;
     let irsVerified = 0;
     let faithBased = 0;
+    let hudHighNeed = 0;
     const states = new Set<string>();
     for (const r of resources) {
       if (r.source_type in byType) byType[r.source_type] += 1;
       if (r.is_event) events += 1;
       if (r.irs_ein) irsVerified += 1;
       if (r.is_faith_based) faithBased += 1;
+      if (r.hud_need_tier === "high_priority") hudHighNeed += 1;
       if (r.state) states.add(r.state);
     }
     return {
@@ -38,6 +40,7 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
       events,
       irsVerified,
       faithBased,
+      hudHighNeed,
       stateCount: states.size,
       byType,
       feeds: bundle?.social_feed_sources ?? [],
@@ -45,10 +48,10 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
   }, [bundle]);
 
   const breakdownItems = [
-    { label: "US states seeded", value: stats.stateCount, detail: "Nationwide ready" },
+    { label: "US jurisdictions", value: stats.stateCount, detail: "All 50 states + DC" },
+    { label: "HUD high-need", value: stats.hudHighNeed, detail: "QCT & persistent poverty" },
     { label: "IRS 501(c)(3) EINs", value: stats.irsVerified, detail: "Verified via EO BMF" },
     { label: "Faith-based (open)", value: stats.faithBased, detail: "No faith requirement" },
-    { label: "County & city hubs", value: stats.byType.county + stats.byType.municipal, detail: "Official public sites" },
     { label: "Active pop-ups", value: stats.events, detail: "Auto-expiring drives" },
   ];
 
@@ -149,6 +152,15 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
                   Verify
                 </Link>
                 .
+              </p>
+            </div>
+            <div>
+              <h3 className="text-sm font-medium text-slate-950">HUD economic need prioritization</h3>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                While all 50 states and DC are covered, multi-category resource depth is
+                prioritized in HUD Qualified Census Tracts (QCTs), Persistent Poverty
+                Counties (Mississippi Delta, Appalachia, Southwest Border, Central Valley,
+                and Rust Belt cores), and high Continuum of Care (CoC) housing-burden metros.
               </p>
             </div>
             <div>

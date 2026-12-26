@@ -125,6 +125,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
   const [onlyWalkIn, setOnlyWalkIn] = useState(() => searchParams.get("walkIn") === "1");
   const [onlyFree, setOnlyFree] = useState(() => searchParams.get("free") === "1");
   const [onlyOpenNow, setOnlyOpenNow] = useState(() => searchParams.get("open") === "1");
+  const [onlyHudPriority, setOnlyHudPriority] = useState(() => searchParams.get("hud") === "1");
   const [onlyEvents, setOnlyEvents] = useState(() => searchParams.get("events") === "1");
   const [showAllCards, setShowAllCards] = useState(false);
 
@@ -176,6 +177,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     if (onlyWalkIn) params.set("walkIn", "1");
     if (onlyFree) params.set("free", "1");
     if (onlyOpenNow) params.set("open", "1");
+    if (onlyHudPriority) params.set("hud", "1");
     if (onlyEvents) params.set("events", "1");
     const qs = params.toString();
     const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
@@ -192,6 +194,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     onlyWalkIn,
     onlyFree,
     onlyOpenNow,
+    onlyHudPriority,
     onlyEvents,
   ]);
 
@@ -325,6 +328,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     onlyWalkIn ||
     onlyFree ||
     onlyOpenNow ||
+    onlyHudPriority ||
     onlyEvents ||
     searchQuery.trim().length > 0;
 
@@ -348,6 +352,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
       if (onlyWalkIn && !item.walk_in) return false;
       if (onlyFree && !item.is_free) return false;
       if (onlyOpenNow && nowTick && !openStatusMap[item.id]?.isOpen) return false;
+      if (onlyHudPriority && item.hud_need_tier !== "high_priority") return false;
       if (onlyEvents && !item.is_event) return false;
 
       if (q && searchIndex) {
@@ -366,6 +371,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     onlyWalkIn,
     onlyFree,
     onlyOpenNow,
+    onlyHudPriority,
     nowTick,
     openStatusMap,
     onlyEvents,
@@ -405,6 +411,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     setOnlyWalkIn(false);
     setOnlyFree(false);
     setOnlyOpenNow(false);
+    setOnlyHudPriority(false);
     setOnlyEvents(false);
     setSearchQuery("");
     setActivePathSlug(null);
@@ -459,6 +466,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     setOnlyWalkIn(false);
     setOnlyFree(false);
     setOnlyOpenNow(false);
+    setOnlyHudPriority(false);
     setOnlyEvents(false);
     setSearchQuery("");
     setShowAllCards(true);
@@ -906,6 +914,19 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
 
             <button
               type="button"
+              aria-pressed={onlyHudPriority}
+              onClick={() => setOnlyHudPriority((prev) => !prev)}
+              className={
+                onlyHudPriority
+                  ? "inline-flex min-h-10 items-center rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white sm:min-h-8"
+                  : "inline-flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:min-h-8"
+              }
+            >
+              HUD High-Need
+            </button>
+
+            <button
+              type="button"
               aria-pressed={onlyEvents}
               onClick={() => setOnlyEvents((prev) => !prev)}
               className={
@@ -1059,6 +1080,14 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                           )}
                           {item.is_faith_based && (
                             <span className="text-slate-500">Faith-based · Open to all</span>
+                          )}
+                          {item.hud_need_tier === "high_priority" && (
+                            <span
+                              title={item.hud_need_note ?? "HUD High-Need Priority Area"}
+                              className="font-medium text-[#0b5d56]"
+                            >
+                              HUD High-Need
+                            </span>
                           )}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5">

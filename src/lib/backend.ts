@@ -17,6 +17,8 @@ export interface ResourceRow {
   irs_ein?: string | null;
   irs_ntee_code?: string | null;
   is_faith_based?: boolean;
+  hud_need_tier?: "high_priority" | "elevated" | "standard";
+  hud_need_note?: string | null;
   phone: string | null;
   website_url: string | null;
   source_url: string;

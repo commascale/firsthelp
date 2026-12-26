@@ -43,6 +43,7 @@ export function LocationFilterPopover({
   label = "Location",
 }: LocationFilterPopoverProps) {
   const [open, setOpen] = useState(false);
+  const [stateFilter, setStateFilter] = useState("");
   const [cityFilter, setCityFilter] = useState("");
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -65,12 +66,15 @@ export function LocationFilterPopover({
 
   const stateOptions = useMemo(() => {
     const counts = new Map<string, number>();
+    const q = stateFilter.trim().toLowerCase();
     for (const r of resources) {
       const st = (r.state || "MI").toUpperCase();
+      const label = (STATE_NAMES[st] ?? st).toLowerCase();
+      if (q && !label.includes(q) && !st.toLowerCase().includes(q)) continue;
       counts.set(st, (counts.get(st) ?? 0) + 1);
     }
     return Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [resources]);
+  }, [resources, stateFilter]);
 
   const countyOptions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -173,23 +177,31 @@ export function LocationFilterPopover({
           <div className="mt-3 grid gap-4 sm:grid-cols-3">
             {/* State */}
             <div>
-              <p className="text-xs font-medium text-slate-500">State</p>
-              <div className="mt-1.5 space-y-1">
+              <p className="text-xs font-medium text-slate-500">State ({stateOptions.length})</p>
+              <input
+                type="search"
+                value={stateFilter}
+                onChange={(e) => setStateFilter(e.target.value)}
+                placeholder="Filter state..."
+                aria-label="Filter states"
+                className="mt-1.5 block min-h-8 w-full rounded-md border border-slate-200 px-2 py-1 text-xs"
+              />
+              <div className="mt-1.5 max-h-48 space-y-1 overflow-y-auto pe-1">
                 {stateOptions.map(([st, count]) => (
                   <label
                     key={st}
                     className="flex min-h-8 cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 text-xs text-slate-800 hover:bg-slate-50"
                   >
-                    <span className="flex items-center gap-2">
+                    <span className="flex items-center gap-2 truncate">
                       <input
                         type="checkbox"
                         checked={selectedStates.includes(st)}
                         onChange={() => toggleItem(selectedStates, st, onChangeStates)}
-                        className="h-3.5 w-3.5 rounded"
+                        className="h-3.5 w-3.5 shrink-0 rounded"
                       />
-                      <span>{STATE_NAMES[st] ?? st}</span>
+                      <span className="truncate">{STATE_NAMES[st] ?? st}</span>
                     </span>
-                    <span className="tabular-nums text-slate-400">{count}</span>
+                    <span className="shrink-0 tabular-nums text-slate-400">{count}</span>
                   </label>
                 ))}
               </div>
@@ -197,8 +209,8 @@ export function LocationFilterPopover({
 
             {/* County */}
             <div>
-              <p className="text-xs font-medium text-slate-500">County</p>
-              <div className="mt-1.5 space-y-1">
+              <p className="text-xs font-medium text-slate-500">County ({countyOptions.length})</p>
+              <div className="mt-1.5 max-h-56 space-y-1 overflow-y-auto pe-1">
                 {countyOptions.map(([county, count]) => (
                   <label
                     key={county}
