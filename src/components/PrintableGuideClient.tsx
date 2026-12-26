@@ -139,6 +139,16 @@ export function PrintableGuideClient({
 
   const savedSet = useMemo(() => new Set(initialSavedIds), [initialSavedIds]);
 
+  const availableStates = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of bundle?.resources ?? []) {
+      if (r.state) set.add(r.state);
+    }
+    return Array.from(set).sort();
+  }, [bundle]);
+
+  const [stateFilter, setStateFilter] = useState<string>("all");
+
   const countiesToShow = useMemo(() => {
     let resources = bundle?.resources ?? [];
     if (mode === "plan" && savedSet.size > 0) {
@@ -146,18 +156,22 @@ export function PrintableGuideClient({
     } else if (initialCities.length > 0) {
       resources = resources.filter((r) => initialCities.includes(r.city));
     }
+    if (stateFilter !== "all") {
+      resources = resources.filter((r) => r.state === stateFilter);
+    }
+    if (countyFilter !== "all") {
+      resources = resources.filter((r) => r.county === countyFilter);
+    }
 
-    const targetCounties =
-      countyFilter === "all"
-        ? APP_CONFIG.counties
-        : APP_CONFIG.counties.filter((c) => c === countyFilter);
-    return targetCounties
-      .map((county) => ({
-        county,
-        items: resources.filter((r) => r.county === county),
-      }))
-      .filter((g) => g.items.length > 0);
-  }, [bundle, countyFilter, mode, savedSet, initialCities]);
+    const groups = new Map<string, { label: string; items: typeof resources }>();
+    for (const r of resources) {
+      const key = `${r.state}::${r.county}`;
+      const existing = groups.get(key);
+      if (existing) existing.items.push(r);
+      else groups.set(key, { label: `${r.county} County, ${r.state}`, items: [r] });
+    }
+    return Array.from(groups.values()).sort((a, b) => a.label.localeCompare(b.label));
+  }, [bundle, stateFilter, countyFilter, mode, savedSet, initialCities]);
 
   const totalShown = useMemo(
     () => countiesToShow.reduce((acc, g) => acc + g.items.length, 0),
@@ -169,7 +183,9 @@ export function PrintableGuideClient({
       ? initialCities.join(", ")
       : countyFilter !== "all"
         ? `${countyFilter} County`
-        : APP_CONFIG.regionLabel;
+        : stateFilter !== "all"
+          ? stateFilter
+          : APP_CONFIG.regionLabel;
 
   return (
     <div dir={langMeta.dir} className="min-h-screen bg-white text-slate-950">
@@ -261,19 +277,22 @@ export function PrintableGuideClient({
           </div>
 
           <div className="flex items-center gap-2">
-            <label htmlFor="guide-county-filter" className="sr-only">
-              {strings.allCounties}
+            <label htmlFor="guide-state-filter" className="sr-only">
+              State
             </label>
             <select
-              id="guide-county-filter"
-              value={countyFilter}
-              onChange={(e) => setCountyFilter(e.target.value)}
+              id="guide-state-filter"
+              value={stateFilter}
+              onChange={(e) => {
+                setStateFilter(e.target.value);
+                setCountyFilter("all");
+              }}
               className="min-h-10 rounded-lg border border-slate-300 bg-white py-1 ps-3 pe-7 text-xs font-medium text-slate-900 sm:min-h-9"
             >
-              <option value="all">{strings.allCounties}</option>
-              {APP_CONFIG.counties.map((c) => (
-                <option key={c} value={c}>
-                  {c}
+              <option value="all">All States</option>
+              {availableStates.map((st) => (
+                <option key={st} value={st}>
+                  {st}
                 </option>
               ))}
             </select>
@@ -444,10 +463,10 @@ export function PrintableGuideClient({
             <h2 className="text-sm font-semibold text-slate-950">
               {mode === "plan" ? "Selected Services" : strings.directoryTitle} ({totalShown})
             </h2>
-            {countiesToShow.map(({ county, items }) => (
-              <div key={county}>
+            {countiesToShow.map(({ label, items }) => (
+              <div key={label}>
                 <h3 className="border-b border-slate-300 pb-1 text-sm font-semibold text-[#0b5d56]">
-                  {county} County ({items.length})
+                  {label} ({items.length})
                 </h3>
                 <ul className="mt-2 divide-y divide-slate-200" role="list">
                   {items.map((item) => {

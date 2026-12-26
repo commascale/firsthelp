@@ -25,6 +25,10 @@ export interface UIStrings {
   calendarView: string;
   saveAction: string;
   savedAction: string;
+  savedPlanSuffix: string;
+  copyForSms: string;
+  printOnePagePlan: string;
+  clearLabel: string;
   crisisHeading: string;
   crisisUrgentHeading: string;
   crisisSubtext: string;
@@ -97,6 +101,10 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     calendarView: "Calendar",
     saveAction: "Save",
     savedAction: "Saved",
+    savedPlanSuffix: "saved in My Help Plan (private to this device)",
+    copyForSms: "Copy for SMS / WhatsApp",
+    printOnePagePlan: "Print 1-page plan",
+    clearLabel: "Clear",
     crisisHeading: "Need urgent help now?",
     crisisUrgentHeading: "Immediate 24/7 Emergency & Crisis Support",
     crisisSubtext: "Free, confidential, available right now — no account or ID needed.",
@@ -180,6 +188,10 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     calendarView: "التقويم",
     saveAction: "حفظ",
     savedAction: "محفوظ",
+    savedPlanSuffix: "محفوظ في خطتي الخاصة (على هذا الجهاز فقط)",
+    copyForSms: "نسخ للرسائل / واتساب",
+    printOnePagePlan: "طباعة خطة صفحة واحدة",
+    clearLabel: "مسح",
     crisisHeading: "هل تحتاج مساعدة طارئة الآن؟",
     crisisUrgentHeading: "دعم الطوارئ والأزمات الفوري على مدار الساعة 24/7",
     crisisSubtext: "مجاني وسري ومتاح فوراً — دون حساب أو هوية.",
@@ -263,6 +275,10 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     calendarView: "Calendario",
     saveAction: "Guardar",
     savedAction: "Guardado",
+    savedPlanSuffix: "en Mi Plan de Ayuda (privado en este dispositivo)",
+    copyForSms: "Copiar para SMS / WhatsApp",
+    printOnePagePlan: "Imprimir plan de 1 página",
+    clearLabel: "Borrar",
     crisisHeading: "¿Necesita ayuda urgente ahora?",
     crisisUrgentHeading: "Apoyo Inmediato de Emergencia y Crisis 24/7",
     crisisSubtext: "Gratis, confidencial y disponible ahora — sin cuenta ni identificación.",
@@ -346,6 +362,10 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     calendarView: "Kalendar",
     saveAction: "Sačuvaj",
     savedAction: "Sačuvano",
+    savedPlanSuffix: "sačuvano u Mom Planu (privatno na ovom uređaju)",
+    copyForSms: "Kopiraj za SMS / WhatsApp",
+    printOnePagePlan: "Isprintaj plan (1 str.)",
+    clearLabel: "Očisti",
     crisisHeading: "Treba li vam hitna pomoć sada?",
     crisisUrgentHeading: "Hitna 24/7 Pomoć i Krizna Podrška",
     crisisSubtext: "Besplatno, povjerljivo i dostupno odmah — bez naloga i lične karte.",
@@ -429,6 +449,10 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     calendarView: "ক্যালেন্ডার",
     saveAction: "সংরক্ষণ",
     savedAction: "সংরক্ষিত",
+    savedPlanSuffix: "আমার সহায়তা পরিকল্পনায় সংরক্ষিত (শুধু এই ডিভাইসে)",
+    copyForSms: "SMS / WhatsApp-এর জন্য কপি",
+    printOnePagePlan: "১-পৃষ্ঠার পরিকল্পনা প্রিন্ট",
+    clearLabel: "মুছুন",
     crisisHeading: "এখনই জরুরি সহায়তা প্রয়োজন?",
     crisisUrgentHeading: "তাৎক্ষণিক ২৪/৭ জরুরি ও সংকট সহায়তা",
     crisisSubtext: "বিনামূল্যে ও গোপনীয় — কোনো অ্যাকাউন্ট বা পরিচয়পত্র লাগবে না।",

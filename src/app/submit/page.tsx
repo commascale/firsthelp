@@ -11,6 +11,7 @@ import {
 } from "@/lib/backend";
 import { parseSocialCaption } from "@/lib/captionParser";
 import { screenSubmissionContent } from "@/lib/autoModerator";
+import type { IrsLookupMatch } from "@/app/api/nonprofits/irs-lookup/route";
 import {
   formatModerationStatus,
   formatSourceChannel,
@@ -65,6 +66,14 @@ export default function SubmitResourcePage() {
   const [isFree, setIsFree] = useState(true);
   const [noIdRequired, setNoIdRequired] = useState(true);
   const [walkIn, setWalkIn] = useState(true);
+  const [isFaithBased, setIsFaithBased] = useState(false);
+  const [irsEin, setIrsEin] = useState("");
+  const [irsNteeCode, setIrsNteeCode] = useState("");
+  const [irsQuery, setIrsQuery] = useState("");
+  const [irsState, setIrsState] = useState("");
+  const [irsBusy, setIrsBusy] = useState(false);
+  const [irsResults, setIrsResults] = useState<IrsLookupMatch[]>([]);
+  const [irsNote, setIrsNote] = useState<string | null>(null);
   const [isEvent, setIsEvent] = useState(false);
   const [eventStartsAt, setEventStartsAt] = useState("");
   const [eventEndsAt, setEventEndsAt] = useState("");
@@ -129,6 +138,51 @@ export default function SubmitResourcePage() {
     setProfile(null);
     setMySubmissions([]);
     setStatusMessage(null);
+  }
+
+  async function handleIrsSearch() {
+    const q = (irsQuery.trim() || orgName.trim());
+    if (q.length < 2) {
+      setIrsNote("Enter an organization name (2+ characters) to search the IRS 501(c)(3) registry.");
+      return;
+    }
+    setIrsBusy(true);
+    setIrsNote(null);
+    try {
+      const params = new URLSearchParams({ q });
+      if (irsState.trim().length === 2) params.set("state", irsState.trim().toUpperCase());
+      const res = await fetch(`/api/nonprofits/irs-lookup?${params.toString()}`);
+      const data = (await res.json().catch(() => ({}))) as {
+        results?: IrsLookupMatch[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setIrsNote(data.error || "Could not reach IRS nonprofit registry.");
+        setIrsResults([]);
+        return;
+      }
+      const list = data.results ?? [];
+      setIrsResults(list);
+      if (list.length === 0) {
+        setIrsNote("No 501(c)(3) matches found — try a shorter legal name or clear the state filter.");
+      }
+    } catch {
+      setIrsNote("IRS lookup failed. You can still enter details manually.");
+    } finally {
+      setIrsBusy(false);
+    }
+  }
+
+  function applyIrsMatch(match: IrsLookupMatch) {
+    setOrgName(match.name);
+    if (match.city) setCity(match.city);
+    if (match.state) setStateCode(match.state);
+    setCategory(match.suggestedCategory);
+    setIrsEin(match.ein);
+    setIrsNteeCode(match.nteeCode ?? "");
+    setIsFaithBased(match.isFaithBased);
+    setIrsResults([]);
+    setIrsNote(`Verified IRS 501(c)(3) EIN ${match.ein} attached.`);
   }
 
   function runCaptionAutoExtract(captionInput: string) {
@@ -227,6 +281,9 @@ export default function SubmitResourcePage() {
         is_free: isFree,
         no_id_required: noIdRequired,
         walk_in: walkIn,
+        is_faith_based: isFaithBased,
+        irs_ein: /^[0-9]{2}-[0-9]{7}$/.test(irsEin.trim()) ? irsEin.trim() : null,
+        irs_ntee_code: irsNteeCode.trim() || null,
         is_event: isEvent,
         event_starts_at: isEvent && eventStartsAt ? new Date(eventStartsAt).toISOString() : null,
         event_ends_at: isEvent && eventEndsAt ? new Date(eventEndsAt).toISOString() : null,
@@ -257,6 +314,10 @@ export default function SubmitResourcePage() {
       setRawCaption("");
       setExtractedSummary([]);
       setIsEvent(false);
+      setIsFaithBased(false);
+      setIrsEin("");
+      setIrsNteeCode("");
+      setIrsNote(null);
       setEventStartsAt("");
       setEventEndsAt("");
       await loadMySubmissions(user.id);
@@ -370,6 +431,78 @@ export default function SubmitResourcePage() {
                   <p role="status" aria-live="polite" className="text-xs text-emerald-800">
                     Detected: {extractedSummary.join(", ")}
                   </p>
+                )}
+              </div>
+
+              {/* Live 50-State IRS 501(c)(3) Nonprofit Lookup */}
+              <div className="space-y-2.5 border-t border-slate-200 pt-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <label
+                    htmlFor="irs-lookup-input"
+                    className="text-sm font-semibold text-slate-950"
+                  >
+                    Verify via IRS 501(c)(3) registry (all 50 states)
+                  </label>
+                  <span className="text-xs text-slate-500">Optional — attaches official EIN</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    id="irs-lookup-input"
+                    type="search"
+                    value={irsQuery}
+                    onChange={(e) => setIrsQuery(e.target.value)}
+                    placeholder="Search any US charity (e.g., Greater Chicago Food, Zaman, Bowery Mission)..."
+                    className="min-h-10 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  />
+                  <input
+                    type="text"
+                    maxLength={2}
+                    value={irsState}
+                    onChange={(e) => setIrsState(e.target.value.toUpperCase())}
+                    placeholder="State (NY)"
+                    aria-label="Optional 2-letter state code for IRS search"
+                    className="min-h-10 w-24 rounded-lg border border-slate-300 bg-white px-3 text-sm uppercase"
+                  />
+                  <button
+                    type="button"
+                    disabled={irsBusy}
+                    onClick={handleIrsSearch}
+                    className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    {irsBusy ? "Searching IRS..." : "Search IRS"}
+                  </button>
+                </div>
+
+                {irsNote && <p className="text-xs text-emerald-800">{irsNote}</p>}
+
+                {irsResults.length > 0 && (
+                  <ul
+                    role="list"
+                    className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/50"
+                  >
+                    {irsResults.map((m) => (
+                      <li
+                        key={m.ein}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium text-slate-950">{m.name}</p>
+                          <p className="text-slate-500">
+                            {m.city}, {m.state} · EIN {m.ein}
+                            {m.nteeCode ? ` · NTEE ${m.nteeCode}` : ""}
+                            {m.isFaithBased ? " · Faith-based" : ""}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => applyIrsMatch(m)}
+                          className="inline-flex min-h-8 items-center rounded-md bg-[#0b5d56] px-2.5 text-xs font-medium text-white hover:bg-[#084742]"
+                        >
+                          Use org
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </div>
 
@@ -619,6 +752,15 @@ export default function SubmitResourcePage() {
                         className="h-4 w-4 rounded"
                       />
                       Walk-in welcome
+                    </label>
+                    <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-sm text-slate-800">
+                      <input
+                        type="checkbox"
+                        checked={isFaithBased}
+                        onChange={(e) => setIsFaithBased(e.target.checked)}
+                        className="h-4 w-4 rounded"
+                      />
+                      Faith-based (open to all)
                     </label>
                     <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-sm font-medium text-amber-900">
                       <input

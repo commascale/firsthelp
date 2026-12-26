@@ -14,6 +14,9 @@ export interface ResourceRow {
   lng: number | null;
   is_confidential_location?: boolean;
   recently_reported?: boolean;
+  irs_ein?: string | null;
+  irs_ntee_code?: string | null;
+  is_faith_based?: boolean;
   phone: string | null;
   website_url: string | null;
   source_url: string;
@@ -120,6 +123,9 @@ export interface IngestionSubmissionRow {
   is_free: boolean;
   no_id_required: boolean;
   walk_in: boolean;
+  is_faith_based?: boolean;
+  irs_ein?: string | null;
+  irs_ntee_code?: string | null;
   is_event?: boolean;
   event_starts_at?: string | null;
   event_ends_at?: string | null;

@@ -23,24 +23,33 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
       social_flyer: 0,
     };
     let events = 0;
+    let irsVerified = 0;
+    let faithBased = 0;
+    const states = new Set<string>();
     for (const r of resources) {
       if (r.source_type in byType) byType[r.source_type] += 1;
       if (r.is_event) events += 1;
+      if (r.irs_ein) irsVerified += 1;
+      if (r.is_faith_based) faithBased += 1;
+      if (r.state) states.add(r.state);
     }
     return {
       total: resources.length,
       events,
+      irsVerified,
+      faithBased,
+      stateCount: states.size,
       byType,
       feeds: bundle?.social_feed_sources ?? [],
     };
   }, [bundle]);
 
   const breakdownItems = [
-    { label: "Federal hotlines", value: 4, detail: "911, 988, SAMHSA, DV" },
-    { label: "Nonprofits", value: stats.byType.nonprofit_site, detail: "Verified organization sites" },
-    { label: "County agencies", value: stats.byType.county, detail: "Wayne, Oakland, Macomb" },
-    { label: "Cities & libraries", value: stats.byType.municipal, detail: "Municipal hubs" },
-    { label: "Social & pop-ups", value: stats.byType.social_flyer, detail: `${stats.events} auto-expiring` },
+    { label: "US states seeded", value: stats.stateCount, detail: "Nationwide ready" },
+    { label: "IRS 501(c)(3) EINs", value: stats.irsVerified, detail: "Verified via EO BMF" },
+    { label: "Faith-based (open)", value: stats.faithBased, detail: "No faith requirement" },
+    { label: "County & city hubs", value: stats.byType.county + stats.byType.municipal, detail: "Official public sites" },
+    { label: "Active pop-ups", value: stats.events, detail: "Auto-expiring drives" },
   ];
 
   return (
@@ -140,6 +149,15 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
                   Verify
                 </Link>
                 .
+              </p>
+            </div>
+            <div>
+              <h3 className="text-sm font-medium text-slate-950">IRS 501(c)(3) &amp; faith-based inclusion</h3>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Contributors verify nonprofit EINs live against the IRS Exempt Organizations
+                Master File (all 50 states). Faith-based charities (Christian, Islamic,
+                Jewish, and interfaith) are welcomed whenever services are free and open to
+                everyone regardless of background.
               </p>
             </div>
             <div>

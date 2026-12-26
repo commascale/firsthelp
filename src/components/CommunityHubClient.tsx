@@ -704,7 +704,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
         >
           <p className="text-xs font-medium text-teal-950">
             <strong className="font-semibold tabular-nums">{savedResources.length}</strong>{" "}
-            saved in My Help Plan (private to this device)
+            {strings.savedPlanSuffix}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -712,13 +712,13 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
               onClick={handleCopyHelpPlan}
               className="inline-flex min-h-8 items-center rounded-lg border border-teal-300 bg-white px-3 text-xs font-medium text-teal-950 hover:bg-teal-50"
             >
-              {planCopied ? strings.copiedNotice : "Copy for SMS / WhatsApp"}
+              {planCopied ? strings.copiedNotice : strings.copyForSms}
             </button>
             <Link
               href={`/guide?lang=${lang}&ids=${savedResources.map((r) => r.id).join(",")}`}
               className="inline-flex min-h-8 items-center rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white hover:bg-[#084742]"
             >
-              Print 1-page plan
+              {strings.printOnePagePlan}
             </Link>
             <button
               type="button"
@@ -728,7 +728,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
               }}
               className="inline-flex min-h-8 items-center px-2 text-xs text-slate-600 hover:text-slate-950 hover:underline"
             >
-              Clear
+              {strings.clearLabel}
             </button>
           </div>
         </section>
@@ -1040,14 +1040,25 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                   >
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-xs">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
                           <span className="font-medium text-slate-500">
-                            {item.city}, {item.county} County
+                            {item.city}, {item.state}
                           </span>
                           {isOpenRightNow && (
                             <span className="font-medium text-emerald-700">
                               {strings.openNowLabel}
                             </span>
+                          )}
+                          {item.irs_ein && (
+                            <span
+                              title={`IRS 501(c)(3) Verified · EIN ${item.irs_ein}`}
+                              className="text-slate-500"
+                            >
+                              501(c)(3)
+                            </span>
+                          )}
+                          {item.is_faith_based && (
+                            <span className="text-slate-500">Faith-based · Open to all</span>
                           )}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5">
