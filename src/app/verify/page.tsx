@@ -16,7 +16,7 @@ import {
 import { clearCachedBundle } from "@/lib/hubData";
 import {
   cleanPublicFeedDescription,
-  formatDetroitDate,
+  formatShortDate,
   formatEngineVerdict,
   formatModerationStatus,
   formatPlatformLabel,
@@ -1066,7 +1066,7 @@ export default function VerifyPortalPage() {
                   <span className="font-semibold text-slate-950">Latest worker sweep:</span>{" "}
                   {workerRuns[0].summary}{" "}
                   <span className="text-slate-500">
-                    ({formatDetroitDate(workerRuns[0].created_at)}, {workerRuns[0].duration_ms}ms)
+                    ({formatShortDate(workerRuns[0].created_at)}, {workerRuns[0].duration_ms}ms)
                   </span>
                 </div>
               )}
@@ -1093,7 +1093,7 @@ export default function VerifyPortalPage() {
                       <p className="mt-1 text-xs text-slate-500">
                         Status: {formatSyncStatus(feed.last_sync_status)}
                         {feed.last_synced_at
-                          ? ` — last synced ${formatDetroitDate(feed.last_synced_at)}`
+                          ? ` — last synced ${formatShortDate(feed.last_synced_at)}`
                           : ""}
                       </p>
                     </div>
@@ -1271,7 +1271,7 @@ export default function VerifyPortalPage() {
                           </div>
                           <p className="text-xs text-slate-500">
                             {res.city}, {res.county} ({res.state}) — verified{" "}
-                            {formatDetroitDate(res.last_verified_at)}
+                            {formatShortDate(res.last_verified_at)}
                           </p>
                         </div>
 

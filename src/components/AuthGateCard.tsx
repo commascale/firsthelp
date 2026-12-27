@@ -202,7 +202,7 @@ export function AuthGateCard({
                 maxLength={160}
                 value={organization}
                 onChange={(e) => setOrganization(e.target.value)}
-                placeholder="Dearborn Food Mutual Aid"
+                placeholder="Community Food Pantry or Mutual Aid"
                 className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
               />
             </div>

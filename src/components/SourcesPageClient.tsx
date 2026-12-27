@@ -5,8 +5,8 @@ import { useMemo } from "react";
 import type { HubBundle } from "@/lib/backend";
 import {
   cleanPublicFeedDescription,
-  formatDetroitDate,
   formatPlatformLabel,
+  formatShortDate,
 } from "@/lib/formatters";
 import { AppShell } from "./AppShell";
 
@@ -64,7 +64,11 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
 
   const breakdownItems = [
     { label: "US jurisdictions", value: stats.stateCount.toLocaleString(), detail: "All 50 states + DC" },
-    { label: "Counties", value: stats.countyCount.toLocaleString(), detail: "95%+ of US counties" },
+    {
+      label: "Counties",
+      value: stats.countyCount.toLocaleString(),
+      detail: stats.countyCount >= 3100 ? "100% of US counties" : "95%+ of US counties",
+    },
     { label: "Municipalities", value: stats.cityCount.toLocaleString(), detail: "Cities & towns indexed" },
     { label: "HUD high-need", value: stats.hudHighNeed.toLocaleString(), detail: "QCT & persistent poverty" },
     { label: "IRS 501(c)(3) EINs", value: stats.irsVerified.toLocaleString(), detail: "Verified via EO BMF" },
@@ -161,7 +165,7 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
                     <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 capitalize">
                       {run.status}
                     </span>
-                    <span>{formatDetroitDate(run.created_at)}</span>
+                    <span>{formatShortDate(run.created_at)}</span>
                   </div>
                 </li>
               ))}

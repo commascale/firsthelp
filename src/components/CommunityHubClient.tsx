@@ -35,7 +35,7 @@ import {
   resourceMatchesQuery,
   writeCachedBundle,
 } from "@/lib/hubData";
-import { formatDetroitDate } from "@/lib/formatters";
+import { formatShortDate } from "@/lib/formatters";
 import { clearHelpPlanIds, readHelpPlanIds, writeHelpPlanIds } from "@/lib/helpPlan";
 import { evaluateOpenNow } from "@/lib/hoursParser";
 import { downloadEventIcs } from "@/lib/ics";
@@ -47,11 +47,11 @@ import { LocationFilterPopover } from "./LocationFilterPopover";
 import { ReportContentInline } from "./ReportContentInline";
 import { UniversalSearchBar } from "./UniversalSearchBar";
 
-const MetroDetroitMap = dynamic(() => import("./MetroDetroitMap"), {
+const NationalResourceMap = dynamic(() => import("./NationalResourceMap"), {
   ssr: false,
   loading: () => (
     <div className="flex h-[58dvh] min-h-[360px] items-center justify-center rounded-xl border border-slate-200 bg-white text-sm text-slate-600">
-      Loading interactive map...
+      Loading interactive national map...
     </div>
   ),
 });
@@ -84,9 +84,13 @@ function parseCsvParam(val: string | null): string[] {
 
 interface CommunityHubClientProps {
   initialBundle?: HubBundle | null;
+  initialQueryResult?: DirectoryQueryResult | null;
 }
 
-export function CommunityHubClient({ initialBundle = null }: CommunityHubClientProps) {
+export function CommunityHubClient({
+  initialBundle = null,
+  initialQueryResult = null,
+}: CommunityHubClientProps) {
   const searchParams = useSearchParams();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const timersRef = useRef<number[]>([]);
@@ -134,10 +138,15 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
   const [bundle, setBundle] = useState<HubBundle | null>(initialBundle);
   const [loading, setLoading] = useState(!initialBundle);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [remoteResult, setRemoteResult] = useState<DirectoryQueryResult | null>(null);
+  const [remoteResult, setRemoteResult] = useState<DirectoryQueryResult | null>(
+    initialQueryResult
+  );
   const [remoteLimit, setRemoteLimit] = useState(48);
   const [queryingRemote, setQueryingRemote] = useState(false);
   const [mapPins, setMapPins] = useState<MapPinRow[] | null>(null);
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locatingUser, setLocatingUser] = useState(false);
+  const [geoMessage, setGeoMessage] = useState<string | null>(null);
 
   const [activePathSlug, setActivePathSlug] = useState<string | null>(null);
   const [highlightedResourceId, setHighlightedResourceId] = useState<number | null>(null);
@@ -316,6 +325,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     onlyOpenNow ||
     onlyHudPriority ||
     onlyEvents ||
+    userCoords !== null ||
     searchQuery.trim().length > 0;
 
   const shouldQueryRemote = hasActiveFilters || showAllCards || remoteLimit > 48;
@@ -406,6 +416,8 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
           p_ids: null,
           p_limit: remoteLimit,
           p_offset: 0,
+          p_lat: userCoords?.lat ?? null,
+          p_lng: userCoords?.lng ?? null,
         });
         if (!cancelled && !error && data) {
           setRemoteResult(data as DirectoryQueryResult);
@@ -435,6 +447,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     onlyHudPriority,
     onlyEvents,
     remoteLimit,
+    userCoords,
   ]);
 
   // Stream compact Canvas map pins across ALL 3,005+ US counties whenever Map view is active
@@ -585,6 +598,37 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
     setShowAllCards(false);
     setRemoteLimit(48);
     setRemoteResult(null);
+    setUserCoords(null);
+    setGeoMessage(null);
+  }
+
+  function handleToggleNearMe() {
+    if (userCoords) {
+      setUserCoords(null);
+      setGeoMessage(null);
+      return;
+    }
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setGeoMessage("Location lookup is not available in this browser — use the Location filter or search by ZIP.");
+      return;
+    }
+    setLocatingUser(true);
+    setGeoMessage(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserCoords({
+          lat: Number(pos.coords.latitude.toFixed(4)),
+          lng: Number(pos.coords.longitude.toFixed(4)),
+        });
+        setLocatingUser(false);
+        setLiveStatus("Sorted directory by closest verified help.");
+      },
+      () => {
+        setLocatingUser(false);
+        setGeoMessage("Location permission declined — search any city, county, or ZIP code instead.");
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+    );
   }
 
   function toggleSavedResource(resourceId: number) {
@@ -1068,6 +1112,26 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
 
             <button
               type="button"
+              aria-pressed={userCoords !== null}
+              disabled={locatingUser}
+              onClick={handleToggleNearMe}
+              className={
+                userCoords
+                  ? "inline-flex min-h-10 items-center gap-1 rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white sm:min-h-8"
+                  : "inline-flex min-h-10 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50 sm:min-h-8"
+              }
+            >
+              <span>
+                {locatingUser
+                  ? strings.nearMeLocating
+                  : userCoords
+                    ? `${strings.nearMeActive} ×`
+                    : strings.nearMeAction}
+              </span>
+            </button>
+
+            <button
+              type="button"
               aria-pressed={onlyOpenNow}
               onClick={() => setOnlyOpenNow((prev) => !prev)}
               className={
@@ -1144,6 +1208,12 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
               {strings.filterEvents}
             </button>
           </div>
+
+          {geoMessage && (
+            <p role="status" className="text-xs text-slate-600">
+              {geoMessage}
+            </p>
+          )}
 
           {/* Active multi-select location chips (shown only when locations are selected) */}
           {hasLocationFilter && (
@@ -1231,7 +1301,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
           </div>
         ) : viewMode === "map" ? (
           <div className="mt-4">
-            <MetroDetroitMap
+            <NationalResourceMap
               resources={filteredResources}
               mapPins={mapPins}
               translations={translations}
@@ -1272,6 +1342,11 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                           <span className="font-medium text-slate-500">
                             {item.city}, {item.state}
                           </span>
+                          {typeof item.distance_miles === "number" && (
+                            <span className="font-semibold text-[#0b5d56]">
+                              {item.distance_miles.toFixed(1)} {strings.milesAway}
+                            </span>
+                          )}
                           {isOpenRightNow && (
                             <span className="font-medium text-emerald-700">
                               {strings.openNowLabel}
@@ -1506,7 +1581,7 @@ export function CommunityHubClient({ initialBundle = null }: CommunityHubClientP
                         <div className="flex items-center gap-3">
                           <span>
                             {strings.verifiedLabel}{" "}
-                            {formatDetroitDate(item.last_verified_at, lang)}
+                            {formatShortDate(item.last_verified_at, lang)}
                           </span>
                           <button
                             type="button"

@@ -72,7 +72,7 @@ export function generateIcsCalendar(
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     `X-WR-CALNAME:${escapeIcsText(calendarName)}`,
-    "X-WR-TIMEZONE:America/Detroit",
+    "X-WR-TIMEZONE:UTC",
   ].join("\r\n");
 
   const body = events.map((ev) => buildEventBlock(ev, translations[ev.id])).join("\r\n");

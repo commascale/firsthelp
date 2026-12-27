@@ -12,6 +12,7 @@ export interface ResourceRow {
   state: string;
   lat: number | null;
   lng: number | null;
+  distance_miles?: number | null;
   is_confidential_location?: boolean;
   recently_reported?: boolean;
   irs_ein?: string | null;

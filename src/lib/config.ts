@@ -1,8 +1,14 @@
+export const US_STATE_CODES = [
+  "AL","AK","AZ","AR","CA","CO","CT","DE","DC","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA",
+  "ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR",
+  "PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY",
+] as const;
+
 export const APP_CONFIG = {
   /** Single brand name constant — swap here once final name is locked */
   name: "FirstHelp",
   slug: "firsthelp",
-  regionLabel: "Community Help Directory",
+  regionLabel: "National Community Help Directory",
   counties: ["Wayne", "Oakland", "Macomb"] as const,
 } as const;
 

@@ -22,25 +22,25 @@ import { AuthGateCard, type AuthenticatedUser } from "@/components/AuthGateCard"
 
 const SAMPLE_SOCIAL_CAPTIONS = [
   {
-    id: "ig-hamtramck",
-    label: "Instagram food drive",
+    id: "ig-jackson",
+    label: "Instagram food drive (MS)",
     channel: "instagram_caption" as SourceChannel,
     caption:
-      "Hamtramck Community Saturday Food Drive (Demo) — FREE fresh produce & halal pantry boxes this Saturday 10:00 AM – 1:00 PM at 9500 Joseph Campau Ave, Hamtramck, MI 48212. Walk-up & drive-up welcome! NO ID REQUIRED. Call (866) 453-2637 or visit https://www.gcfb.org/get-help/ — Arabic, Bengali, Bosnian, and English volunteers on site. #MetroDetroit #FreeFood",
+      "Jackson Community Saturday Mobile Pantry (Demo) — FREE fresh produce & pantry boxes this Saturday 9:00 AM – 1:00 PM at 440 W Beatty St, Jackson, MS 39201. Walk-up & drive-up welcome! NO ID REQUIRED. Call (601) 353-7286 or visit https://www.msfoodnet.org/ — English & Spanish volunteers on site.",
   },
   {
-    id: "fb-warren",
-    label: "Facebook Narcan clinic",
+    id: "fb-charleston",
+    label: "Facebook Narcan clinic (WV)",
     channel: "facebook_post" as SourceChannel,
     caption:
-      "Warren Peer Recovery & Free Narcan Walk-In (Demo) — Pop-up clinic Thursday 2:00 PM - 6:00 PM at 27690 Van Dyke Ave, Warren, MI 48093. Free anonymous Narcan nasal spray kits and recovery coaching. No ID needed, walk-in welcome. Call (833) 202-4673 or https://www.familiesagainstnarcotics.org/ — English, Arabic, Bosnian support.",
+      "Kanawha Peer Recovery & Free Narcan Walk-In (Demo) — Pop-up clinic Thursday 2:00 PM - 6:00 PM at 1018 Kanawha Blvd E, Charleston, WV 25301. Free anonymous Narcan nasal spray kits and recovery coaching. No ID needed, walk-in welcome. Call (304) 348-8000 or https://helpandhopewv.org/ — confidential support.",
   },
   {
-    id: "wa-dearborn",
-    label: "WhatsApp ESL circle",
+    id: "wa-houston",
+    label: "WhatsApp ESL & newcomer help (TX)",
     channel: "whatsapp_flyer" as SourceChannel,
     caption:
-      "Dearborn Evening ESL & Newcomer Help Desk (Demo) — Free beginner English circle & school enrollment help Tuesday 5:30 PM – 7:30 PM at 16301 Michigan Ave, Dearborn, MI 48126. Walk-in, no ID needed. Arabic & English volunteers. Call (313) 943-2330 · https://dearbornlibrary.org/",
+      "East End Evening ESL & Newcomer Help Desk (Demo) — Free beginner English circle & school enrollment help Tuesday 5:30 PM – 7:30 PM at 535 Portwall St, Houston, TX 77029. Walk-in, no ID needed. Arabic, Spanish & English volunteers. Call (713) 223-3700 · https://www.houstonfoodbank.org/",
   },
 ] as const;
 
@@ -56,9 +56,9 @@ export default function SubmitResourcePage() {
 
   const [orgName, setOrgName] = useState("");
   const [category, setCategory] = useState<CategoryCode>("food");
-  const [city, setCity] = useState("Detroit");
-  const [county, setCounty] = useState("Wayne");
-  const [stateCode, setStateCode] = useState("MI");
+  const [city, setCity] = useState("");
+  const [county, setCounty] = useState("");
+  const [stateCode, setStateCode] = useState("");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [hoursSummary, setHoursSummary] = useState("");
@@ -190,8 +190,9 @@ export default function SubmitResourcePage() {
     const parsed = parseSocialCaption(captionInput);
     setOrgName(parsed.orgName);
     setCategory(parsed.category);
-    setCity(parsed.city);
-    setCounty(parsed.county);
+    if (parsed.city) setCity(parsed.city);
+    if (parsed.county) setCounty(parsed.county);
+    if (parsed.state) setStateCode(parsed.state);
     if (parsed.address) setAddress(parsed.address);
     if (parsed.phone) setPhone(parsed.phone);
     if (parsed.hoursSummary) setHoursSummary(parsed.hoursSummary);
@@ -569,7 +570,7 @@ export default function SubmitResourcePage() {
                     required
                     value={orgName}
                     onChange={(e) => setOrgName(e.target.value)}
-                    placeholder="Hamtramck Saturday Pantry"
+                    placeholder="Neighborhood Saturday Food Pantry"
                     className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm"
                   />
                 </div>

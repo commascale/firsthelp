@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { APP_CONFIG, LANGUAGES, type LangCode } from "@/lib/config";
+import { LANGUAGES, US_STATE_CODES, type LangCode } from "@/lib/config";
 import { getBackend, type HubBundle } from "@/lib/backend";
 import { AppShell } from "./AppShell";
 
@@ -49,9 +49,8 @@ export function VolunteerSignupClient({ bundle }: VolunteerSignupClientProps) {
     initialEventId ? ["onsite_helper"] : ["flyer_spotter"]
   );
   const [languages, setLanguages] = useState<LangCode[]>(["en"]);
-  const [counties, setCounties] = useState<string[]>(
-    linkedEvent ? [linkedEvent.county] : ["Wayne"]
-  );
+  const [stateCode, setStateCode] = useState<string>(linkedEvent?.state ?? "");
+  const [countyInput, setCountyInput] = useState<string>(linkedEvent?.county ?? "");
   const [cities, setCities] = useState(linkedEvent?.city ?? "");
   const [availability, setAvailability] = useState<
     "weekdays" | "evenings" | "weekends" | "flexible"
@@ -98,6 +97,11 @@ export function VolunteerSignupClient({ bundle }: VolunteerSignupClientProps) {
     setBusy(true);
     try {
       const backend = getBackend();
+      const coverageList = [
+        countyInput.trim() ? `${countyInput.trim()}${stateCode ? `, ${stateCode}` : ""}` : "",
+        !countyInput.trim() && stateCode ? stateCode : "",
+      ].filter(Boolean);
+
       const { error } = await backend.from("volunteer_signups").insert({
         user_id: userId,
         full_name: fullName.trim(),
@@ -105,7 +109,7 @@ export function VolunteerSignupClient({ bundle }: VolunteerSignupClientProps) {
         phone: phone.trim() || null,
         roles,
         languages,
-        counties,
+        counties: coverageList.length > 0 ? coverageList : ["National"],
         cities: cities.trim(),
         availability,
         resource_id: linkedEvent?.id ?? null,
@@ -304,32 +308,41 @@ export function VolunteerSignupClient({ bundle }: VolunteerSignupClientProps) {
                 </div>
               </fieldset>
 
-              <fieldset>
-                <legend className="text-sm font-medium text-slate-900">
-                  Counties you can cover
-                </legend>
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
-                  {APP_CONFIG.counties.map((c) => (
-                    <label
-                      key={c}
-                      className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 text-sm text-slate-700"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={counties.includes(c)}
-                        onChange={() => toggleValue(counties, c, setCounties)}
-                        className="h-4 w-4 rounded"
-                      />
-                      <span>{c}</span>
-                    </label>
-                  ))}
+              <div>
+                <label htmlFor="vol-state" className="block text-sm font-medium text-slate-900">
+                  State &amp; county you can cover
+                </label>
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                  <select
+                    id="vol-state"
+                    value={stateCode}
+                    onChange={(e) => setStateCode(e.target.value)}
+                    aria-label="State"
+                    className="min-h-11 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900"
+                  >
+                    <option value="">Any state</option>
+                    {US_STATE_CODES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={countyInput}
+                    onChange={(e) => setCountyInput(e.target.value)}
+                    placeholder="County (e.g. Hinds, Harris, Cook)"
+                    aria-label="County"
+                    className="col-span-2 min-h-11 rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm"
+                  />
                 </div>
-              </fieldset>
+              </div>
             </div>
 
             <div>
               <label htmlFor="vol-cities" className="block text-sm font-medium text-slate-800">
-                Cities or neighborhoods (optional)
+                Cities, towns, or ZIP codes (optional)
               </label>
               <input
                 id="vol-cities"
@@ -337,7 +350,7 @@ export function VolunteerSignupClient({ bundle }: VolunteerSignupClientProps) {
                 maxLength={200}
                 value={cities}
                 onChange={(e) => setCities(e.target.value)}
-                placeholder="Dearborn, Hamtramck, Warren..."
+                placeholder="Jackson, Houston, Fresno, Dearborn, or ZIP codes..."
                 className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm"
               />
             </div>

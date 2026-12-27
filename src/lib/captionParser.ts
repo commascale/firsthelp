@@ -6,6 +6,7 @@ export interface ParsedSocialFlyer {
   category: CategoryCode;
   city: string;
   county: string;
+  state: string;
   address: string;
   phone: string;
   hoursSummary: string;
@@ -97,10 +98,21 @@ export function parseSocialCaption(rawText: string): ParsedSocialFlyer {
   const sourceUrl = candidateUrl && isValidHttpUrl(candidateUrl) ? candidateUrl : "";
   if (sourceUrl) extractedFields.push("Official URL");
 
-  // 3. City, ZIP & County
-  let city = "Detroit";
-  let county = "Wayne";
+  // 3. City, State, ZIP & County (supports all 50 US states + DC)
+  let city = "";
+  let county = "";
+  let state = "";
   let cityMatched = false;
+
+  const cityStateZip = text.match(
+    /\b([A-Z][a-zA-Z.\s]{2,26}),\s*(AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY)\b(?:\s+(\d{5}))?/
+  );
+  if (cityStateZip) {
+    city = cityStateZip[1].trim().split(/\s+/).slice(-2).join(" ");
+    state = cityStateZip[2].toUpperCase();
+    cityMatched = true;
+    extractedFields.push(`${city}, ${state}${cityStateZip[3] ? ` ${cityStateZip[3]}` : ""}`);
+  }
 
   const zipMatch = text.match(/\b(48\d{3})\b/);
   if (zipMatch) {
@@ -109,6 +121,7 @@ export function parseSocialCaption(rawText: string): ParsedSocialFlyer {
     if (byZip) {
       city = byZip.name;
       county = byZip.county;
+      state = "MI";
       cityMatched = true;
       extractedFields.push(`ZIP ${foundZip} -> ${city} (${county})`);
     }
@@ -118,6 +131,7 @@ export function parseSocialCaption(rawText: string): ParsedSocialFlyer {
       if (lower.includes(c.name.toLowerCase())) {
         city = c.name;
         county = c.county;
+        state = "MI";
         cityMatched = true;
         extractedFields.push(`${city} (${county} County)`);
         break;
@@ -125,9 +139,9 @@ export function parseSocialCaption(rawText: string): ParsedSocialFlyer {
     }
   }
 
-  // 4. Street address
+  // 4. Street address (any 2-letter US state)
   const addrMatch = text.match(
-    /\b\d{2,5}\s+[A-Za-z0-9.\s]{2,36}\b(?:Ave|Avenue|St|Street|Rd|Road|Blvd|Boulevard|Dr|Drive|Hwy|Highway|Ct|Court|Mile|Way|Ln|Lane)\b\.?(?:,\s*[A-Za-z\s]+(?:,\s*MI(?:\s+\d{5})?)?)?/i
+    /\b\d{2,5}\s+[A-Za-z0-9.\s]{2,36}\b(?:Ave|Avenue|St|Street|Rd|Road|Blvd|Boulevard|Dr|Drive|Hwy|Highway|Ct|Court|Mile|Way|Ln|Lane|Pl|Place)\b\.?(?:,\s*[A-Za-z.\s]+(?:,\s*[A-Z]{2}(?:\s+\d{5})?)?)?/i
   );
   const address = addrMatch ? addrMatch[0].trim() : "";
   if (address) extractedFields.push("Street Address");
@@ -215,6 +229,7 @@ export function parseSocialCaption(rawText: string): ParsedSocialFlyer {
     category,
     city,
     county,
+    state,
     address,
     phone,
     hoursSummary,

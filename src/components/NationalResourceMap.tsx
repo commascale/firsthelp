@@ -2,7 +2,7 @@
 
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CategoryCode } from "@/lib/config";
 import type { MapPinRow, ResourceRow, ResourceTranslationRow } from "@/lib/backend";
 import { mapsDirectionUrl, safeTelHref } from "@/lib/urlSafety";
@@ -16,7 +16,7 @@ const CATEGORY_PIN_COLOR: Record<CategoryCode, string> = {
   legal: "#4f46e5",
 };
 
-interface MetroDetroitMapProps {
+interface NationalResourceMapProps {
   resources: ResourceRow[];
   mapPins?: MapPinRow[] | null;
   translations: Record<number, ResourceTranslationRow>;
@@ -27,7 +27,7 @@ interface MetroDetroitMapProps {
   onSelectResource: (resourceId: number) => void;
 }
 
-export default function MetroDetroitMap({
+export default function NationalResourceMap({
   resources,
   mapPins,
   translations,
@@ -36,11 +36,12 @@ export default function MetroDetroitMap({
   directionsLabel,
   detailsLabel,
   onSelectResource,
-}: MetroDetroitMapProps) {
+}: NationalResourceMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
   const selectCbRef = useRef(onSelectResource);
+  const [zoomLevel, setZoomLevel] = useState(4);
 
   useEffect(() => {
     selectCbRef.current = onSelectResource;
@@ -70,7 +71,7 @@ export default function MetroDetroitMap({
       }));
   }, [mapPins, resources]);
 
-  // Initialize Leaflet map + ResizeObserver once
+  // Initialize Leaflet Canvas map + ResizeObserver + zoom listener once
   useEffect(() => {
     const el = containerRef.current;
     if (!el || mapRef.current) return;
@@ -86,6 +87,10 @@ export default function MetroDetroitMap({
       attribution: "&copy; OpenStreetMap contributors",
       maxZoom: 18,
     }).addTo(map);
+
+    map.on("zoomend", () => {
+      setZoomLevel(map.getZoom());
+    });
 
     layerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
@@ -103,30 +108,85 @@ export default function MetroDetroitMap({
     };
   }, []);
 
-  // Rebuild markers ONLY when filtered data or language strings change (never on unrelated parent renders!)
+  // Auto-fit bounds when filtered dataset changes (not on manual zoom!)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || mappableItems.length === 0) return;
+    const statesInView = new Set(mappableItems.map((r) => r.state));
+    if (statesInView.size > 10) {
+      map.setView([39.5, -98.35], 4);
+      return;
+    }
+    if (mappableItems.length === 1) {
+      map.setView([mappableItems[0].lat, mappableItems[0].lng], 13);
+      return;
+    }
+    const coords = mappableItems.map((r) => [r.lat, r.lng] as [number, number]);
+    map.fitBounds(L.latLngBounds(coords), { padding: [32, 32], maxZoom: 12 });
+  }, [mappableItems]);
+
+  // Zoom-adaptive Canvas rendering:
+  // - At national overview (zoom <= 5 & >300 pins): crisp interactive State cluster bubbles (tap to zoom into counties!)
+  // - At state/county zoom (zoom >= 6 or <=300 pins): individual color-coded Canvas pins with lazy tap popups
   useEffect(() => {
     const map = mapRef.current;
     const layer = layerRef.current;
     if (!map || !layer) return;
 
     layer.clearLayers();
-    const coords: [number, number][] = [];
+    const useStateClusters = mappableItems.length > 300 && zoomLevel <= 5;
+
+    if (useStateClusters) {
+      const byState = new Map<
+        string,
+        { sumLat: number; sumLng: number; count: number; coords: [number, number][] }
+      >();
+      for (const item of mappableItems) {
+        const entry = byState.get(item.state) ?? {
+          sumLat: 0,
+          sumLng: 0,
+          count: 0,
+          coords: [],
+        };
+        entry.sumLat += item.lat;
+        entry.sumLng += item.lng;
+        entry.count += 1;
+        entry.coords.push([item.lat, item.lng]);
+        byState.set(item.state, entry);
+      }
+
+      for (const [st, group] of byState.entries()) {
+        const avgLat = group.sumLat / group.count;
+        const avgLng = group.sumLng / group.count;
+        const size = group.count >= 120 ? 44 : group.count >= 60 ? 38 : 32;
+
+        const icon = L.divIcon({
+          className: "firsthelp-cluster-pin",
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2],
+          html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:#0b5d56;color:#ffffff;border:2.5px solid #ffffff;box-shadow:0 2px 6px rgba(15,23,42,0.28);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:system-ui,sans-serif;line-height:1.05;cursor:pointer;"><span style="font-size:10px;font-weight:700;opacity:0.9;">${st}</span><span style="font-size:11px;font-weight:800;">${group.count}</span></div>`,
+        });
+
+        const clusterMarker = L.marker([avgLat, avgLng], { icon });
+        clusterMarker.on("click", () => {
+          map.fitBounds(L.latLngBounds(group.coords), { padding: [36, 36], maxZoom: 8 });
+        });
+        clusterMarker.addTo(layer);
+      }
+      return;
+    }
+
     const seenBuckets = new Map<string, number>();
     const denseMode = mappableItems.length > 400;
 
     for (const item of mappableItems) {
-      const baseLat = item.lat;
-      const baseLng = item.lng;
-
-      // Deterministic tiny offset for co-located addresses so every pin stays tappable on mobile
-      const bucketKey = `${baseLat.toFixed(3)},${baseLng.toFixed(3)}`;
+      const bucketKey = `${item.lat.toFixed(3)},${item.lng.toFixed(3)}`;
       const dupIndex = seenBuckets.get(bucketKey) ?? 0;
       seenBuckets.set(bucketKey, dupIndex + 1);
       const angle = dupIndex * 2.1;
       const offset = dupIndex === 0 ? 0 : 0.00055 * dupIndex;
-      const lat = baseLat + Math.cos(angle) * offset;
-      const lng = baseLng + Math.sin(angle) * offset;
-      coords.push([lat, lng]);
+      const lat = item.lat + Math.cos(angle) * offset;
+      const lng = item.lng + Math.sin(angle) * offset;
 
       const color = Object.hasOwn(CATEGORY_PIN_COLOR, item.cat)
         ? CATEGORY_PIN_COLOR[item.cat]
@@ -138,15 +198,14 @@ export default function MetroDetroitMap({
       const dirHref = mapsDirectionUrl(item.addr, item.name);
 
       const marker = L.circleMarker([lat, lng], {
-        radius: denseMode ? 5 : 9,
+        radius: denseMode ? 6 : 9,
         fillColor: color,
         color: "#ffffff",
-        weight: denseMode ? 1 : 2.5,
+        weight: denseMode ? 1.25 : 2.5,
         opacity: 1,
-        fillOpacity: denseMode ? 0.85 : 0.92,
+        fillOpacity: 0.9,
       });
 
-      // Lazily build popup DOM only when clicked so 3,154 markers mount in <25ms!
       marker.bindPopup(() => {
         const root = document.createElement("div");
         root.dir = dir;
@@ -213,26 +272,22 @@ export default function MetroDetroitMap({
       });
       marker.addTo(layer);
     }
+  }, [mappableItems, zoomLevel, translations, dir, callLabel, directionsLabel, detailsLabel]);
 
-    if (coords.length > 1) {
-      const statesInView = new Set(mappableItems.map((r) => r.state));
-      if (statesInView.size > 10) {
-        map.setView([39.5, -98.35], 4);
-      } else {
-        map.fitBounds(L.latLngBounds(coords), { padding: [32, 32], maxZoom: 13 });
-      }
-    } else if (coords.length === 1) {
-      map.setView(coords[0], 13);
-    }
-  }, [mappableItems, translations, dir, callLabel, directionsLabel, detailsLabel]);
+  const isClustered = mappableItems.length > 300 && zoomLevel <= 5;
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
       <div
         ref={containerRef}
-        aria-label="Interactive community services map"
+        aria-label="Interactive national community services map"
         className="h-[58dvh] min-h-[360px] w-full"
       />
+      {isClustered && (
+        <div className="pointer-events-none absolute bottom-3 start-3 z-[400] rounded-lg border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-xs">
+          Click any state circle or zoom in to inspect individual county services
+        </div>
+      )}
       {mappableItems.length === 0 && (
         <div className="absolute inset-0 z-[500] flex items-center justify-center bg-white/90 p-6 text-center text-sm font-medium text-slate-700">
           Matching services are confidential helplines or mail/online programs with no

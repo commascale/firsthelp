@@ -16,10 +16,10 @@ interface CommunityCalendarViewProps {
   onSelectResource: (resourceId: number) => void;
 }
 
-function getDetroitDateKey(iso: string): string {
+function getUtcDateKey(iso: string): string {
   try {
     return new Intl.DateTimeFormat("en-CA", {
-      timeZone: "America/Detroit",
+      timeZone: "UTC",
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
@@ -32,7 +32,7 @@ function getDetroitDateKey(iso: string): string {
 function formatDayHeading(iso: string, lang: LangCode): string {
   try {
     return new Intl.DateTimeFormat(lang, {
-      timeZone: "America/Detroit",
+      timeZone: "UTC",
       weekday: "long",
       month: "short",
       day: "numeric",
@@ -66,7 +66,7 @@ export function CommunityCalendarView({
     const map = new Map<string, { label: string; items: ResourceRow[] }>();
     for (const ev of events) {
       const iso = ev.event_starts_at ?? ev.last_verified_at;
-      const key = getDetroitDateKey(iso);
+      const key = getUtcDateKey(iso);
       const existing = map.get(key);
       if (existing) {
         existing.items.push(ev);
@@ -83,13 +83,13 @@ export function CommunityCalendarView({
     const daysWithCounts = new Map(groupedByDay.map((g) => [g.key, g.items.length]));
     return Array.from({ length: 14 }, (_, idx) => {
       const d = new Date(today.getTime() + idx * 86400000);
-      const key = getDetroitDateKey(d.toISOString());
+      const key = getUtcDateKey(d.toISOString());
       const weekday = new Intl.DateTimeFormat(lang, {
-        timeZone: "America/Detroit",
+        timeZone: "UTC",
         weekday: "short",
       }).format(d);
       const dayNum = new Intl.DateTimeFormat(lang, {
-        timeZone: "America/Detroit",
+        timeZone: "UTC",
         day: "numeric",
       }).format(d);
       return {

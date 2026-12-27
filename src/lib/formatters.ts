@@ -1,18 +1,21 @@
 import type { LangCode } from "./config";
 import type { SocialFeedSourceRow, SourceChannel } from "./backend";
 
-export function formatDetroitDate(iso: string, lang: LangCode = "en"): string {
+export function formatShortDate(iso: string, lang: LangCode = "en"): string {
   try {
     return new Intl.DateTimeFormat(lang, {
       month: "short",
       day: "numeric",
       year: "numeric",
-      timeZone: "America/Detroit",
+      timeZone: "UTC",
     }).format(new Date(iso));
   } catch {
     return iso.slice(0, 10);
   }
 }
+
+/** @deprecated Use formatShortDate */
+export const formatDetroitDate = formatShortDate;
 
 export function formatPlatformLabel(platform: SocialFeedSourceRow["platform"]): string {
   switch (platform) {
