@@ -150,6 +150,7 @@ export function CommunityHubClient({
 
   const [activePathSlug, setActivePathSlug] = useState<string | null>(null);
   const [highlightedResourceId, setHighlightedResourceId] = useState<number | null>(null);
+  const [pinnedResource, setPinnedResource] = useState<ResourceRow | null>(null);
   const [expandedCards, setExpandedCards] = useState<Record<number, boolean>>({});
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [planCopied, setPlanCopied] = useState(false);
@@ -277,22 +278,43 @@ export function CommunityHubClient({
     };
   }, [initialBundle]);
 
-  // Lazy-load additional language translations on demand (keeps initial SSR bundle < 700 KB at 790+ resources)
+  // Lazy-load missing language translations for ALL currently loaded resources (including pinned search/map hits!)
   useEffect(() => {
-    if (!bundle || bundle.resources.length === 0) return;
-    const hasLang = bundle.translations.some((t) => t.lang === lang);
-    if (hasLang) return;
+    if (!bundle) return;
+    const neededIds = Array.from(
+      new Set([
+        ...bundle.resources.map((r) => r.id),
+        ...(pinnedResource ? [pinnedResource.id] : []),
+      ])
+    );
+    if (neededIds.length === 0) return;
+
+    const existingForLang = new Set(
+      bundle.translations.filter((t) => t.lang === lang).map((t) => t.resource_id)
+    );
+    const missingIds = neededIds.filter((id) => !existingForLang.has(id));
+    if (missingIds.length === 0) return;
 
     let cancelled = false;
     async function loadLangTranslations() {
       try {
         const backend = getBackend();
-        const { data } = await backend.rpc("get_hub_translations", { p_lang: lang });
+        const { data } = await backend.rpc("get_hub_translations", {
+          p_lang: lang,
+          p_ids: missingIds,
+        });
         if (cancelled || !Array.isArray(data) || data.length === 0) return;
         const incoming = data as ResourceTranslationRow[];
         setBundle((prev) => {
-          if (!prev || prev.translations.some((t) => t.lang === lang)) return prev;
-          const next = { ...prev, translations: [...prev.translations, ...incoming] };
+          if (!prev) return prev;
+          const haveKeys = new Set(
+            prev.translations.map((t) => `${t.resource_id}:${t.lang}`)
+          );
+          const fresh = incoming.filter(
+            (t) => !haveKeys.has(`${t.resource_id}:${t.lang}`)
+          );
+          if (fresh.length === 0) return prev;
+          const next = { ...prev, translations: [...prev.translations, ...fresh] };
           writeCachedBundle(next);
           return next;
         });
@@ -304,7 +326,7 @@ export function CommunityHubClient({
     return () => {
       cancelled = true;
     };
-  }, [bundle, lang]);
+  }, [bundle, lang, pinnedResource]);
 
   const searchIndex = useMemo(
     () => (bundle ? buildHubSearchIndex(bundle) : null),
@@ -560,11 +582,13 @@ export function CommunityHubClient({
   }, [activeRemoteResult, onlyOpenNow, filteredResources.length, hasActiveFilters, bundle]);
 
   const visibleResources = useMemo(() => {
-    if (showAllCards || hasActiveFilters || highlightedResourceId !== null) {
-      return filteredResources;
-    }
-    return filteredResources.slice(0, INITIAL_VISIBLE_CARDS);
-  }, [filteredResources, showAllCards, hasActiveFilters, highlightedResourceId]);
+    const base =
+      showAllCards || hasActiveFilters || highlightedResourceId !== null
+        ? filteredResources
+        : filteredResources.slice(0, INITIAL_VISIBLE_CARDS);
+    if (!pinnedResource) return base;
+    return [pinnedResource, ...base.filter((r) => r.id !== pinnedResource.id)];
+  }, [filteredResources, showAllCards, hasActiveFilters, highlightedResourceId, pinnedResource]);
 
   const savedResources = useMemo(() => {
     if (savedIds.length === 0) return [];
@@ -595,6 +619,7 @@ export function CommunityHubClient({
     setSearchQuery("");
     setActivePathSlug(null);
     setHighlightedResourceId(null);
+    setPinnedResource(null);
     setShowAllCards(false);
     setRemoteLimit(48);
     setRemoteResult(null);
@@ -683,13 +708,20 @@ export function CommunityHubClient({
       setOnlyHudPriority(false);
       setOnlyEvents(false);
       setSearchQuery("");
-      setShowAllCards(true);
+      setShowAllCards(false);
+      setRemoteResult(null);
       setHighlightedResourceId(resourceId);
       setExpandedCards((prev) => ({ ...prev, [resourceId]: true }));
 
-      // Ensure the selected resource (from any of the 3,154 nationwide) is loaded into view
-      const alreadyPresent = (bundle?.resources ?? []).some((r) => r.id === resourceId);
-      if (!alreadyPresent) {
+      // Ensure the selected resource (from any of the 3,587 nationwide) is loaded & pinned at top of view
+      const existing =
+        (bundle?.resources ?? []).find((r) => r.id === resourceId) ??
+        (remoteResult?.resources ?? []).find((r) => r.id === resourceId) ??
+        null;
+
+      if (existing) {
+        setPinnedResource(existing);
+      } else {
         try {
           const backend = getBackend();
           const { data } = await backend.rpc("query_directory_resources", {
@@ -700,12 +732,14 @@ export function CommunityHubClient({
           });
           const res = data as DirectoryQueryResult | null;
           if (res && res.resources.length > 0) {
+            const target = res.resources[0];
+            setPinnedResource(target);
             setBundle((prev) =>
               prev
                 ? {
                     ...prev,
                     resources: [
-                      res.resources[0],
+                      target,
                       ...prev.resources.filter((r) => r.id !== resourceId),
                     ],
                     translations: [...res.translations, ...prev.translations],
@@ -724,10 +758,10 @@ export function CommunityHubClient({
           card.scrollIntoView({ behavior: "auto", block: "center" });
           card.focus();
         }
-      }, 120);
+      }, 140);
       timersRef.current.push(id);
     },
-    [bundle, lang]
+    [bundle, remoteResult, lang]
   );
 
   const handleSelectUniversalHit = useCallback(

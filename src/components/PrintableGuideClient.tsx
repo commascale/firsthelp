@@ -424,18 +424,33 @@ export function PrintableGuideClient({
       ) : (
         /* Mode 2 & 3: Full Directory or Personalized My Help Plan */
         <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
-          <header className="border-b border-slate-900 pb-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
-                {mode === "plan"
-                  ? `${APP_CONFIG.name} — My Help Plan`
-                  : `${APP_CONFIG.name} — ${posterAreaTitle}`}
-              </h1>
-              <span className="text-xs font-medium tabular-nums text-slate-600">
-                {totalShown} {strings.verifiedLabel}
-              </span>
+          <header className="flex items-start justify-between gap-4 border-b border-slate-900 pb-4">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
+                  {mode === "plan"
+                    ? `${APP_CONFIG.name} — My Help Plan`
+                    : `${APP_CONFIG.name} — ${posterAreaTitle}`}
+                </h1>
+                <span className="text-xs font-medium tabular-nums text-slate-600">
+                  {totalShown} {strings.verifiedLabel}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-slate-600">{strings.heroSubtitle}</p>
             </div>
-            <p className="mt-1 text-xs text-slate-600">{strings.heroSubtitle}</p>
+            {qrDataUrl && (
+              <div className="shrink-0 rounded-lg border border-slate-200 bg-white p-1.5 text-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={qrDataUrl}
+                  alt="Scan to open live verified directory"
+                  width={68}
+                  height={68}
+                  className="mx-auto"
+                />
+                <p className="mt-0.5 text-[9px] font-medium text-slate-600">Live updates</p>
+              </div>
+            )}
           </header>
 
           <section className="mt-4 rounded-lg border border-red-300 bg-red-50/50 p-3.5">

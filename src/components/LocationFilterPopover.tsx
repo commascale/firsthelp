@@ -90,20 +90,35 @@ export function LocationFilterPopover({
   }, [facetSource, stateFilter]);
 
   const countyOptions = useMemo(() => {
-    const counts = new Map<string, number>();
+    const counts = new Map<string, { count: number; states: Set<string> }>();
     const q = countyFilter.trim().toLowerCase();
     for (const f of facetSource) {
       const st = f.s.toUpperCase();
       if (selectedStates.length > 0 && !selectedStates.includes(st)) continue;
-      if (q && !f.co.toLowerCase().includes(q)) continue;
-      counts.set(f.co, (counts.get(f.co) ?? 0) + f.n);
+      if (q && !f.co.toLowerCase().includes(q) && !st.toLowerCase().includes(q)) continue;
+      const cur = counts.get(f.co) ?? { count: 0, states: new Set<string>() };
+      cur.count += f.n;
+      cur.states.add(st);
+      counts.set(f.co, cur);
     }
-    return Array.from(counts.entries()).sort((a, b) => {
-      const aSel = selectedCounties.includes(a[0]) ? 0 : 1;
-      const bSel = selectedCounties.includes(b[0]) ? 0 : 1;
-      return aSel - bSel || b[1] - a[1] || a[0].localeCompare(b[0]);
-    });
+    return Array.from(counts.entries())
+      .map(([co, meta]) => [co, meta.count, meta.states.size > 1 ? `${meta.states.size} states` : Array.from(meta.states)[0]] as const)
+      .sort((a, b) => {
+        const aSel = selectedCounties.includes(a[0]) ? 0 : 1;
+        const bSel = selectedCounties.includes(b[0]) ? 0 : 1;
+        return aSel - bSel || b[1] - a[1] || a[0].localeCompare(b[0]);
+      });
   }, [facetSource, selectedStates, selectedCounties, countyFilter]);
+
+  const distinctCountyPairs = useMemo(() => {
+    const set = new Set<string>();
+    for (const f of facetSource) {
+      const st = f.s.toUpperCase();
+      if (selectedStates.length > 0 && !selectedStates.includes(st)) continue;
+      set.add(`${st}|${f.co.toLowerCase()}`);
+    }
+    return set.size;
+  }, [facetSource, selectedStates]);
 
   const cityOptions = useMemo(() => {
     const counts = new Map<string, number>();
@@ -232,7 +247,9 @@ export function LocationFilterPopover({
 
             {/* County */}
             <div>
-              <p className="text-xs font-medium text-slate-500">County ({countyOptions.length})</p>
+              <p className="text-xs font-medium text-slate-500">
+                County ({countyFilter.trim() ? countyOptions.length : distinctCountyPairs.toLocaleString()})
+              </p>
               <input
                 type="search"
                 value={countyFilter}
@@ -242,7 +259,7 @@ export function LocationFilterPopover({
                 className="mt-1.5 block min-h-8 w-full rounded-md border border-slate-200 px-2 py-1 text-xs"
               />
               <div className="mt-1.5 max-h-48 space-y-1 overflow-y-auto pe-1">
-                {countyOptions.slice(0, 80).map(([county, count]) => (
+                {countyOptions.slice(0, 80).map(([county, count, stateHint]) => (
                   <label
                     key={county}
                     className="flex min-h-8 cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 text-xs text-slate-800 hover:bg-slate-50"
@@ -254,7 +271,12 @@ export function LocationFilterPopover({
                         onChange={() => toggleItem(selectedCounties, county, onChangeCounties)}
                         className="h-3.5 w-3.5 shrink-0 rounded"
                       />
-                      <span className="truncate">{county}</span>
+                      <span className="truncate">
+                        {county}
+                        {selectedStates.length !== 1 && (
+                          <span className="ms-1 text-[10px] text-slate-400">({stateHint})</span>
+                        )}
+                      </span>
                     </span>
                     <span className="shrink-0 tabular-nums text-slate-400">{count}</span>
                   </label>
