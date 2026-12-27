@@ -373,6 +373,39 @@ export default function VerifyPortalPage() {
     }
   }
 
+  async function handleUpdateLiveStatus(
+    res: ResourceRow,
+    liveStatus: "normal" | "high_demand" | "limited_today"
+  ) {
+    setBusyId(res.id);
+    setPortalMessage(null);
+    setPortalError(null);
+    try {
+      const backend = getBackend();
+      const { error } = await backend.rpc("update_resource_live_status", {
+        p_resource_id: res.id,
+        p_live_status: liveStatus,
+        p_live_status_note:
+          liveStatus === "limited_today"
+            ? "Supplies or capacity limited today — call ahead."
+            : liveStatus === "high_demand"
+              ? "Higher wait times reported today."
+              : null,
+      });
+      if (error) {
+        setPortalError(error.message || "Could not update live operational status.");
+        return;
+      }
+      clearCachedBundle();
+      setPortalMessage(
+        `Updated live status for "${res.org_name}" to ${liveStatus.replace(/_/g, " ")}.`
+      );
+      await loadModeratorData(isVerifier);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function handleTogglePause(res: ResourceRow) {
     setBusyId(res.id);
     setPortalMessage(null);
@@ -1278,14 +1311,32 @@ export default function VerifyPortalPage() {
                         {isVerifier && inScope && (
                           <div className="flex shrink-0 flex-wrap gap-1.5">
                             {!isPaused && (
-                              <button
-                                type="button"
-                                disabled={busyId === res.id}
-                                onClick={() => handleVerifyOpenToday(res.id, res.org_name)}
-                                className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
-                              >
-                                Confirm open
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busyId === res.id}
+                                  onClick={() => handleVerifyOpenToday(res.id, res.org_name)}
+                                  className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                                >
+                                  Confirm open
+                                </button>
+                                <select
+                                  aria-label={`Live operational status for ${res.org_name}`}
+                                  disabled={busyId === res.id}
+                                  value={res.live_status ?? "normal"}
+                                  onChange={(e) =>
+                                    handleUpdateLiveStatus(
+                                      res,
+                                      e.target.value as "normal" | "high_demand" | "limited_today"
+                                    )
+                                  }
+                                  className="min-h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800 disabled:opacity-50"
+                                >
+                                  <option value="normal">Status: Normal</option>
+                                  <option value="high_demand">Status: High demand</option>
+                                  <option value="limited_today">Status: Limited today</option>
+                                </select>
+                              </>
                             )}
                             <button
                               type="button"

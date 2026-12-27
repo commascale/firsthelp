@@ -6,6 +6,8 @@ import { APP_CONFIG, LANGUAGES, type LangCode } from "@/lib/config";
 import { UI_STRINGS } from "@/lib/i18n";
 import { clearCachedBundle } from "@/lib/hubData";
 import { clearHelpPlanIds } from "@/lib/helpPlan";
+import { clearOfflinePack } from "@/lib/offlinePack";
+import { stopSpeaking } from "@/lib/speech";
 
 interface AppShellProps {
   lang?: LangCode;
@@ -27,8 +29,10 @@ export function AppShell({
   const dir = LANGUAGES.find((l) => l.code === lang)?.dir ?? "ltr";
 
   function handleQuickExit() {
+    stopSpeaking();
     clearCachedBundle();
     clearHelpPlanIds();
+    clearOfflinePack();
     try {
       window.sessionStorage.clear();
       if ("serviceWorker" in navigator) {

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { LANGUAGES, US_STATE_CODES, type LangCode } from "@/lib/config";
 import type { HubBundle } from "@/lib/backend";
 import {
   cleanPublicFeedDescription,
@@ -15,6 +16,35 @@ interface SourcesPageClientProps {
 }
 
 export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
+  const [embedState, setEmbedState] = useState("MS");
+  const [embedCounty, setEmbedCounty] = useState("");
+  const [embedLang, setEmbedLang] = useState<LangCode>("en");
+  const [embedCopied, setEmbedCopied] = useState(false);
+
+  const embedPath = useMemo(() => {
+    const p = new URLSearchParams();
+    if (embedState) p.set("states", embedState);
+    if (embedCounty.trim()) p.set("counties", embedCounty.trim());
+    if (embedLang !== "en") p.set("lang", embedLang);
+    return `/embed?${p.toString()}`;
+  }, [embedState, embedCounty, embedLang]);
+
+  const embedOrigin =
+    typeof window !== "undefined"
+      ? window.location.origin
+      : "https://preview-agbb--firsthelp.amplify.app";
+  const embedIframeSnippet = `<iframe src="${embedOrigin}${embedPath}" title="FirstHelp Verified Community Directory" width="100%" height="560" style="border:0;border-radius:12px;" loading="lazy"></iframe>`;
+
+  async function handleCopyEmbed() {
+    try {
+      await navigator.clipboard.writeText(embedIframeSnippet);
+      setEmbedCopied(true);
+      window.setTimeout(() => setEmbedCopied(false), 2500);
+    } catch {
+      // Ignore clipboard errors
+    }
+  }
+
   const stats = useMemo(() => {
     const agg = bundle?.stats;
     if (agg) {
@@ -172,6 +202,127 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
             </ul>
           </section>
         )}
+
+        {/* Embeddable Civic Widget & Open Data API */}
+        <section aria-labelledby="embed-api-heading">
+          <h2 id="embed-api-heading" className="text-sm font-semibold text-slate-900">
+            Embed on your website &amp; Open Data API (free civic infrastructure)
+          </h2>
+          <div className="mt-3 grid gap-4 rounded-xl border border-slate-200 bg-white p-5 lg:grid-cols-2">
+            <div>
+              <h3 className="text-sm font-medium text-slate-950">
+                1-line county widget for libraries, cities, clinics &amp; faith centers
+              </h3>
+              <p className="mt-1 text-xs text-slate-600">
+                Embed live, verified help for any US state or county in 5 languages — zero API key or maintenance required.
+              </p>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <select
+                  value={embedState}
+                  onChange={(e) => setEmbedState(e.target.value)}
+                  aria-label="Widget state"
+                  className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900"
+                >
+                  {US_STATE_CODES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={embedCounty}
+                  onChange={(e) => setEmbedCounty(e.target.value)}
+                  placeholder="County (optional)"
+                  aria-label="Widget county"
+                  className="min-h-9 rounded-lg border border-slate-300 px-2.5 text-xs text-slate-900"
+                />
+                <select
+                  value={embedLang}
+                  onChange={(e) => setEmbedLang(e.target.value as LangCode)}
+                  aria-label="Widget language"
+                  className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-900"
+                >
+                  {LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.nativeName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <pre className="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[11px] text-slate-800">
+                <code>{embedIframeSnippet}</code>
+              </pre>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyEmbed}
+                  className="inline-flex min-h-8 items-center rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white hover:bg-[#084742]"
+                >
+                  {embedCopied ? "Copied embed code!" : "Copy iframe snippet"}
+                </button>
+                <Link
+                  href={embedPath}
+                  target="_blank"
+                  className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                >
+                  Preview widget
+                </Link>
+              </div>
+            </div>
+
+            <div className="border-t border-slate-100 pt-4 lg:border-s lg:border-t-0 lg:ps-5 lg:pt-0">
+              <h3 className="text-sm font-medium text-slate-950">
+                Public Open Data API (JSON · GeoJSON · Open Referral 211 HSDS)
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                CORS-enabled, CDN-cached public endpoints for municipal GIS portals, researchers,
+                and 211 Open Referral integrations. Confidential shelter coordinates are automatically
+                withheld.
+              </p>
+              <ul className="mt-3 space-y-2 text-xs" role="list">
+                <li>
+                  <a
+                    href={`/api/public/resources?state=${embedState}&limit=25&format=json`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono text-[#0b5d56] hover:underline"
+                  >
+                    GET /api/public/resources?state={embedState}&amp;format=json
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={`/api/public/resources?state=${embedState}&limit=50&format=geojson`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono text-[#0b5d56] hover:underline"
+                  >
+                    GET /api/public/resources?state={embedState}&amp;format=geojson
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={`/api/public/resources?state=${embedState}&limit=25&format=hsds`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono text-[#0b5d56] hover:underline"
+                  >
+                    GET /api/public/resources?state={embedState}&amp;format=hsds (211 Open Referral)
+                  </a>
+                </li>
+                <li>
+                  <Link
+                    href="/guide?mode=tearoff"
+                    className="font-medium text-[#0b5d56] hover:underline"
+                  >
+                    Print 1-page Tear-Off Community Bulletin Flyer →
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
 
         {/* Verification Schedule & Privacy Safeguards */}
         <section aria-labelledby="cadence-heading">

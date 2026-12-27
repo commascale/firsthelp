@@ -76,6 +76,10 @@ export interface UIStrings {
   directionsAction: string;
   officialSource: string;
   shareAction: string;
+  listenAction: string;
+  stopListeningAction: string;
+  saveOfflineAction: string;
+  savedOfflineLabel: string;
   copiedNotice: string;
   flagOutdated: string;
   flaggedThanks: string;
@@ -168,6 +172,10 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     directionsAction: "Directions",
     officialSource: "Official Source",
     shareAction: "Share",
+    listenAction: "Listen",
+    stopListeningAction: "Stop audio",
+    saveOfflineAction: "Save offline",
+    savedOfflineLabel: "Saved offline",
     copiedNotice: "Copied!",
     flagOutdated: "Report",
     flaggedThanks: "Report submitted — thank you.",
@@ -259,6 +267,10 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     directionsAction: "الاتجاهات",
     officialSource: "المصدر الرسمي",
     shareAction: "مشاركة",
+    listenAction: "استماع",
+    stopListeningAction: "إيقاف الصوت",
+    saveOfflineAction: "حفظ بلا إنترنت",
+    savedOfflineLabel: "محفوظ بلا إنترنت",
     copiedNotice: "تم النسخ!",
     flagOutdated: "إبلاغ",
     flaggedThanks: "تم إرسال البلاغ للمراجعة — شكراً لك.",
@@ -350,6 +362,10 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     directionsAction: "Mapa",
     officialSource: "Fuente Oficial",
     shareAction: "Compartir",
+    listenAction: "Escuchar",
+    stopListeningAction: "Detener audio",
+    saveOfflineAction: "Guardar sin conexión",
+    savedOfflineLabel: "Guardado sin conexión",
     copiedNotice: "¡Copiado!",
     flagOutdated: "Reportar",
     flaggedThanks: "Reporte enviado — gracias.",
@@ -441,6 +457,10 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     directionsAction: "Upute",
     officialSource: "Zvanični Izvor",
     shareAction: "Podijeli",
+    listenAction: "Slušaj",
+    stopListeningAction: "Zaustavi zvuk",
+    saveOfflineAction: "Sačuvaj offline",
+    savedOfflineLabel: "Sačuvano offline",
     copiedNotice: "Kopirano!",
     flagOutdated: "Prijavi",
     flaggedThanks: "Prijava poslana — hvala.",
@@ -532,6 +552,10 @@ export const UI_STRINGS: Record<LangCode, UIStrings> = {
     directionsAction: "ম্যাপ",
     officialSource: "অফিশিয়াল উৎস",
     shareAction: "শেয়ার",
+    listenAction: "শুনুন",
+    stopListeningAction: "থামান",
+    saveOfflineAction: "অফলাইনে সংরক্ষণ",
+    savedOfflineLabel: "অফলাইনে সংরক্ষিত",
     copiedNotice: "কপি হয়েছে!",
     flagOutdated: "রিপোর্ট",
     flaggedThanks: "রিপোর্ট পাঠানো হয়েছে — ধন্যবাদ।",

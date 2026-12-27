@@ -71,7 +71,15 @@ async function GuideLoader({
       initialCounties={initialCounties}
       initialCities={initialCities}
       initialCategory={params?.cat ?? ""}
-      initialMode={params?.mode === "poster" ? "poster" : savedIds.length > 0 ? "plan" : "directory"}
+      initialMode={
+        params?.mode === "poster"
+          ? "poster"
+          : params?.mode === "tearoff"
+            ? "tearoff"
+            : savedIds.length > 0
+              ? "plan"
+              : "directory"
+      }
     />
   );
 }

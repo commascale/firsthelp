@@ -39,6 +39,8 @@ import { formatShortDate } from "@/lib/formatters";
 import { clearHelpPlanIds, readHelpPlanIds, writeHelpPlanIds } from "@/lib/helpPlan";
 import { evaluateOpenNow } from "@/lib/hoursParser";
 import { downloadEventIcs } from "@/lib/ics";
+import { readOfflinePack, writeOfflinePack, type OfflineCountyPack } from "@/lib/offlinePack";
+import { speakResourceText, stopSpeaking } from "@/lib/speech";
 import { mapsDirectionUrl, safeExternalUrl, safeTelHref } from "@/lib/urlSafety";
 import { AppShell } from "./AppShell";
 import { CommunityCalendarView } from "./CommunityCalendarView";
@@ -153,6 +155,9 @@ export function CommunityHubClient({
   const [pinnedResource, setPinnedResource] = useState<ResourceRow | null>(null);
   const [expandedCards, setExpandedCards] = useState<Record<number, boolean>>({});
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [speakingId, setSpeakingId] = useState<number | null>(null);
+  const [offlinePack, setOfflinePack] = useState<OfflineCountyPack | null>(null);
+  const [offlineSavedFlash, setOfflineSavedFlash] = useState(false);
   const [planCopied, setPlanCopied] = useState(false);
   const [reportingId, setReportingId] = useState<number | null>(null);
   const [reportResults, setReportResults] = useState<Record<number, string>>({});
@@ -226,8 +231,21 @@ export function CommunityHubClient({
   useEffect(() => {
     const timers = timersRef.current;
     return () => {
+      stopSpeaking();
       for (const id of timers) window.clearTimeout(id);
     };
+  }, []);
+
+  useEffect(() => {
+    stopSpeaking();
+  }, [lang]);
+
+  useEffect(() => {
+    const existingPack = readOfflinePack();
+    if (existingPack) {
+      const id = window.setTimeout(() => setOfflinePack(existingPack), 0);
+      timersRef.current.push(id);
+    }
   }, []);
 
   useEffect(() => {
@@ -445,7 +463,16 @@ export function CommunityHubClient({
           setRemoteResult(data as DirectoryQueryResult);
         }
       } catch {
-        // Keep existing local view gracefully if offline
+        // Fallback transparently to saved offline county pack if device has zero signal
+        const saved = readOfflinePack();
+        if (!cancelled && saved && saved.resources.length > 0) {
+          setRemoteResult({
+            total_count: saved.resources.length,
+            resources: saved.resources,
+            translations: saved.translations,
+          });
+          setLiveStatus(`Offline mode: loaded ${saved.resources.length} saved listings (${saved.label}).`);
+        }
       } finally {
         if (!cancelled) setQueryingRemote(false);
       }
@@ -806,6 +833,55 @@ export function CommunityHubClient({
       searchInputRef.current?.focus();
     }, 120);
     timersRef.current.push(id);
+  }
+
+  function handleSaveCountyOffline() {
+    const labelParts = [
+      selectedCities.length > 0 ? selectedCities.join(", ") : "",
+      selectedCounties.length > 0 ? `${selectedCounties.join(", ")} County` : "",
+      selectedStates.length > 0 ? selectedStates.join(", ") : "",
+    ].filter(Boolean);
+    const label = labelParts.length > 0 ? labelParts.join(" · ") : "Current view";
+    const toSave = filteredResources.slice(0, 120);
+    const idSet = new Set(toSave.map((r) => r.id));
+    const trList = Object.values(translations).filter((t) => idSet.has(t.resource_id));
+    const pack: OfflineCountyPack = {
+      label,
+      lang,
+      savedAt: new Date().toISOString(),
+      resources: toSave,
+      translations: trList,
+    };
+    if (writeOfflinePack(pack)) {
+      setOfflinePack(pack);
+      setOfflineSavedFlash(true);
+      setLiveStatus(`Saved ${toSave.length} listings for offline access (${label}).`);
+      const id = window.setTimeout(() => setOfflineSavedFlash(false), 3000);
+      timersRef.current.push(id);
+    }
+  }
+
+  function handleListenCard(item: ResourceRow, tr?: ResourceTranslationRow) {
+    if (speakingId === item.id) {
+      stopSpeaking();
+      setSpeakingId(null);
+      return;
+    }
+    const text = [
+      tr?.title ?? item.org_name,
+      tr?.plain_summary ?? "",
+      item.is_confidential_location ? strings.confidentialNote : item.address,
+      item.phone ? `${strings.callAction}: ${item.phone}` : "",
+      `${strings.hoursLabel}: ${item.hours_summary}`,
+    ]
+      .filter(Boolean)
+      .join(". ");
+    setSpeakingId(item.id);
+    const started = speakResourceText(text, lang, () => setSpeakingId(null));
+    if (!started) {
+      setSpeakingId(null);
+      setLiveStatus("Voice read-aloud is not supported in this browser.");
+    }
   }
 
   async function handleCopyShare(item: ResourceRow, tr?: ResourceTranslationRow) {
@@ -1241,6 +1317,23 @@ export function CommunityHubClient({
             >
               {strings.filterEvents}
             </button>
+
+            <button
+              type="button"
+              onClick={handleSaveCountyOffline}
+              title="Cache current local resources on this device for Airplane Mode or zero-signal emergencies"
+              className={
+                offlineSavedFlash
+                  ? "inline-flex min-h-10 items-center rounded-lg bg-emerald-700 px-3 text-xs font-medium text-white sm:min-h-8"
+                  : "inline-flex min-h-10 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:min-h-8"
+              }
+            >
+              {offlineSavedFlash
+                ? `${strings.savedOfflineLabel} (${Math.min(filteredResources.length, 120)})`
+                : offlinePack
+                  ? `${strings.saveOfflineAction} · ${offlinePack.resources.length} cached`
+                  : strings.saveOfflineAction}
+            </button>
           </div>
 
           {geoMessage && (
@@ -1436,6 +1529,15 @@ export function CommunityHubClient({
                         {tr?.plain_summary ?? item.hours_summary}
                       </p>
 
+                      {item.live_status && item.live_status !== "normal" && (
+                        <p className="mt-2 rounded-md border border-amber-200 bg-amber-50/80 px-2.5 py-1 text-xs font-medium text-amber-950">
+                          {item.live_status === "limited_today"
+                            ? "Limited capacity today"
+                            : "High demand today"}
+                          {item.live_status_note ? ` — ${item.live_status_note}` : " — call ahead before traveling."}
+                        </p>
+                      )}
+
                       {item.recently_reported && (
                         <p className="mt-2 text-xs font-medium text-amber-800">
                           {strings.recentlyReportedNotice}
@@ -1592,6 +1694,20 @@ export function CommunityHubClient({
                             {copiedId === item.id
                               ? strings.copiedNotice
                               : strings.shareAction}
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={speakingId === item.id}
+                            onClick={() => handleListenCard(item, tr)}
+                            className={
+                              speakingId === item.id
+                                ? "inline-flex min-h-8 items-center font-semibold text-[#0b5d56] hover:underline"
+                                : "inline-flex min-h-8 items-center text-slate-600 hover:text-[#0b5d56] hover:underline"
+                            }
+                          >
+                            {speakingId === item.id
+                              ? strings.stopListeningAction
+                              : strings.listenAction}
                           </button>
                           {item.is_event && (
                             <>

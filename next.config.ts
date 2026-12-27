@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-function buildCspHeader(): string {
+function buildCspHeader(allowHttpsEmbed = false): string {
   const connectSources = ["'self'"];
   const backendUrl = process.env.AMPLIFY_BACKEND_URL;
   if (backendUrl) {
@@ -17,7 +17,7 @@ function buildCspHeader(): string {
     "default-src 'self'",
     "base-uri 'self'",
     "object-src 'none'",
-    "frame-ancestors 'none'",
+    allowHttpsEmbed ? "frame-ancestors https: http://localhost:*" : "frame-ancestors 'none'",
     "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https://*.tile.openstreetmap.org",
@@ -38,10 +38,26 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/(.*)",
+        source: "/((?!embed).*)",
         headers: [
-          { key: "Content-Security-Policy", value: buildCspHeader() },
+          { key: "Content-Security-Policy", value: buildCspHeader(false) },
           { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=63072000; includeSubDomains",
+          },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(self)",
+          },
+        ],
+      },
+      {
+        source: "/embed",
+        headers: [
+          { key: "Content-Security-Policy", value: buildCspHeader(true) },
           { key: "X-Content-Type-Options", value: "nosniff" },
           {
             key: "Strict-Transport-Security",

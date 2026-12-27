@@ -21,7 +21,7 @@ interface PrintableGuideClientProps {
   initialCounties?: string[];
   initialCities?: string[];
   initialCategory?: string;
-  initialMode?: "directory" | "plan" | "poster";
+  initialMode?: "directory" | "plan" | "poster" | "tearoff";
 }
 
 export function PrintableGuideClient({
@@ -34,7 +34,7 @@ export function PrintableGuideClient({
   initialMode = "directory",
 }: PrintableGuideClientProps) {
   const [lang, setLang] = useState<LangCode>(initialLang);
-  const [mode, setMode] = useState<"directory" | "plan" | "poster">(initialMode);
+  const [mode, setMode] = useState<"directory" | "plan" | "poster" | "tearoff">(initialMode);
   const [countyFilter, setCountyFilter] = useState<string>(
     initialCounties.length === 1 ? initialCounties[0] : "all"
   );
@@ -277,6 +277,18 @@ export function PrintableGuideClient({
               >
                 QR Poster
               </button>
+              <button
+                type="button"
+                aria-pressed={mode === "tearoff"}
+                onClick={() => setMode("tearoff")}
+                className={
+                  mode === "tearoff"
+                    ? "min-h-8 rounded-md bg-slate-900 px-2.5 text-xs font-medium text-white"
+                    : "min-h-8 rounded-md px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                }
+              >
+                Tear-Off Flyer
+              </button>
             </div>
           </div>
 
@@ -418,6 +430,113 @@ export function PrintableGuideClient({
                     );
                   })}
               </ul>
+            </div>
+          </div>
+        </main>
+      ) : mode === "tearoff" ? (
+        /* Mode 4: Classic 1-Page Tear-Off Bulletin Flyer for Laundromats, Clinics & Bus Stops */
+        <main className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
+          <div className="overflow-hidden rounded-2xl border-2 border-slate-950 bg-white">
+            <div className="p-6 text-center sm:p-8">
+              <p className="text-xs font-bold uppercase tracking-widest text-[#0b5d56]">
+                Free · Anonymous · No ID Required · 5 Languages
+              </p>
+              <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-950">
+                Need Free Food, Shelter, Clinic, or Legal Help?
+              </h1>
+              <p className="mt-1.5 text-sm text-slate-700">
+                {posterAreaTitle} · English · العربية · Español · Bosanski · বাংলা
+              </p>
+
+              <div className="mt-5 flex flex-col items-center justify-center gap-5 sm:flex-row sm:text-start">
+                {qrDataUrl && (
+                  <div className="shrink-0 rounded-xl border-2 border-slate-900 p-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={qrDataUrl}
+                      alt="Scan QR code for live local help directory"
+                      width={136}
+                      height={136}
+                    />
+                  </div>
+                )}
+                <div className="space-y-1.5 text-xs text-slate-800">
+                  <p className="text-sm font-bold text-slate-950">
+                    Scan with any phone camera — or tear off a slip below
+                  </p>
+                  <p>
+                    <strong>24/7 Urgent Help:</strong> Dial <strong>911</strong> (emergency) ·{" "}
+                    <strong>988</strong> (crisis) · <strong>211</strong> (local referrals)
+                  </p>
+                  <p>
+                    <strong>SAMHSA Addiction Helpline:</strong> 1-800-662-4357
+                  </p>
+                  <p>
+                    <strong>Domestic Violence 24/7:</strong> 1-800-799-7233
+                  </p>
+                  <p className="pt-1 font-mono text-[11px] font-semibold text-[#0b5d56]">
+                    {targetShareUrl}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 border-t border-slate-200 pt-4 text-start">
+                <h2 className="text-xs font-bold uppercase tracking-wide text-slate-700">
+                  Verified Local Services ({posterAreaTitle})
+                </h2>
+                <ul className="mt-2 divide-y divide-slate-200" role="list">
+                  {countiesToShow
+                    .flatMap((g) => g.items)
+                    .slice(0, 5)
+                    .map((item) => {
+                      const tr = resTrMap[item.id];
+                      return (
+                        <li key={item.id} className="flex items-baseline justify-between gap-3 py-1.5 text-xs">
+                          <span className="font-medium text-slate-900">
+                            {tr?.title ?? item.org_name} — {item.city}, {item.state}
+                          </span>
+                          <span className="shrink-0 font-mono font-bold text-slate-950">
+                            <bdi dir="ltr">{item.phone ?? "Dial 211"}</bdi>
+                          </span>
+                        </li>
+                      );
+                    })}
+                </ul>
+              </div>
+            </div>
+
+            {/* Scissor-Cut Vertical Tear-Off Tabs */}
+            <div className="border-t-2 border-dashed border-slate-900 bg-slate-50/50">
+              <p className="no-print py-1 text-center text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+                ✂ Cut along vertical dashed lines below for take-home slips
+              </p>
+              <div className="grid grid-cols-4 divide-x-2 divide-dashed divide-slate-900 sm:grid-cols-8">
+                {Array.from({ length: 8 }).map((_, idx) => {
+                  const sampleItem = countiesToShow.flatMap((g) => g.items)[idx % Math.max(1, totalShown)];
+                  return (
+                    <div
+                      key={idx}
+                      className="flex min-h-40 flex-col items-center justify-between px-1.5 py-3 text-center"
+                    >
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#0b5d56]">
+                        {APP_CONFIG.name}
+                      </span>
+                      <span className="text-[10px] font-semibold leading-tight text-slate-900">
+                        Free Local Help (5 Langs)
+                      </span>
+                      <span className="font-mono text-[10px] font-bold text-slate-950">
+                        {sampleItem?.phone ?? "Dial 211"}
+                      </span>
+                      <span className="text-[9px] font-medium text-slate-600">
+                        988 Crisis · 211
+                      </span>
+                      <span className="break-all font-mono text-[8px] text-slate-700">
+                        {targetShareUrl.replace(/^https?:\/\//, "").slice(0, 34)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </main>
