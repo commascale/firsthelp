@@ -586,7 +586,7 @@ export function CommunityHubClient({
       showAllCards || hasActiveFilters || highlightedResourceId !== null
         ? filteredResources
         : filteredResources.slice(0, INITIAL_VISIBLE_CARDS);
-    if (!pinnedResource) return base;
+    if (!pinnedResource || hasActiveFilters) return base;
     return [pinnedResource, ...base.filter((r) => r.id !== pinnedResource.id)];
   }, [filteredResources, showAllCards, hasActiveFilters, highlightedResourceId, pinnedResource]);
 
