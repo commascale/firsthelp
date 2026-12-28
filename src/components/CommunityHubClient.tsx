@@ -131,7 +131,8 @@ export function CommunityHubClient({
     parseCsvParam(searchParams.get("cities"))
   );
   const [radiusMiles, setRadiusMiles] = useState<number>(() => {
-    const raw = Number(searchParams.get("radius"));
+    const rawStr = searchParams.get("radius");
+    const raw = rawStr !== null && rawStr !== "" ? Number(rawStr) : NaN;
     return [0, 10, 25, 50].includes(raw) ? raw : 25;
   });
 

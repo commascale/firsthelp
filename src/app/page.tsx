@@ -68,7 +68,8 @@ async function HubWithInitialData({
   const states = parseCsv(params?.states).map((s) => s.toUpperCase());
   const counties = parseCsv(params?.counties);
   const cities = parseCsv(params?.cities);
-  const rawRadius = Number(params?.radius);
+  const rawRadius =
+    params?.radius !== undefined && params.radius !== "" ? Number(params.radius) : NaN;
   const radius = [0, 10, 25, 50].includes(rawRadius) ? rawRadius : 25;
   const cat = params?.cat && params.cat !== "all" ? params.cat : null;
   const q = params?.q?.trim() || null;
