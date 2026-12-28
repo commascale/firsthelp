@@ -1167,7 +1167,7 @@ export function CommunityHubClient({
       <div ref={scrollSentinelRef} aria-hidden="true" className="h-px w-full" />
 
       {/* BAND 1: Signature Deep Forest-Emerald Atmospheric Hero */}
-      <section className="fh-hero-surface overflow-x-clip border-b border-teal-950/20 text-white">
+      <section className="fh-hero-surface relative z-[25] border-b border-teal-950/20 text-white">
         <div aria-hidden="true" className="fh-hero-dots pointer-events-none absolute inset-0 opacity-45" />
         <div className="relative mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
           <div className="grid items-center gap-6 lg:grid-cols-[1.35fr_0.85fr] lg:gap-10">
@@ -1194,6 +1194,11 @@ export function CommunityHubClient({
                   onQueryChange={(q) => {
                     setSearchQuery(q);
                     setHighlightedResourceId(null);
+                    if (/^\d{5}$/.test(q.trim()) && (selectedStates.length > 0 || selectedCounties.length > 0 || selectedCities.length > 0)) {
+                      setSelectedStates([]);
+                      setSelectedCounties([]);
+                      setSelectedCities([]);
+                    }
                   }}
                   onSelectHit={handleSelectUniversalHit}
                   inputRef={searchInputRef}
@@ -2304,7 +2309,7 @@ export function CommunityHubClient({
       </div>
 
       {/* Floating Bottom-Center Map / List Pill (Frosted Dark-Emerald Glass) */}
-      <div className="no-print pointer-events-none fixed inset-x-0 bottom-[4.5rem] z-30 flex items-center justify-center px-4 md:bottom-6">
+      <div className="no-print pointer-events-none fixed inset-x-0 bottom-[4.5rem] z-20 flex items-center justify-center px-4 md:bottom-6">
         <button
           type="button"
           onClick={() => {
@@ -2337,7 +2342,7 @@ export function CommunityHubClient({
       </div>
 
       {/* Floating Bottom-End Controls: Saved Plan Pill + Scroll-Aware Back-to-Top */}
-      <div className="no-print pointer-events-none fixed bottom-[4.5rem] end-3 z-30 flex items-center gap-2 sm:end-5 md:bottom-6 md:end-6">
+      <div className="no-print pointer-events-none fixed bottom-[4.5rem] end-3 z-20 flex items-center gap-2 sm:end-5 md:bottom-6 md:end-6">
         {savedResources.length > 0 && (
           <Link
             href={`/guide?lang=${lang}&ids=${savedResources.map((r) => r.id).join(",")}`}

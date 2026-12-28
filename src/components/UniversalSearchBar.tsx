@@ -297,7 +297,7 @@ export function UniversalSearchBar({
           id="universal-search-listbox"
           role="listbox"
           aria-label="Search results"
-          className="absolute inset-x-0 top-full z-40 mt-1.5 max-h-[60dvh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 text-slate-900 shadow-lg"
+          className="absolute inset-x-0 top-full z-50 mt-2 max-h-[55dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 text-slate-900 shadow-2xl ring-1 ring-slate-950/5"
         >
           {isSearching ? (
             <p className="px-3 py-3 text-xs text-slate-500">
