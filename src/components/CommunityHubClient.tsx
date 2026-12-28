@@ -36,6 +36,7 @@ import {
   writeCachedBundle,
 } from "@/lib/hubData";
 import { formatShortDate } from "@/lib/formatters";
+import { clearAreaPreference, readAreaPreference, writeAreaPreference } from "@/lib/areaPreference";
 import { clearHelpPlanIds, readHelpPlanIds, writeHelpPlanIds } from "@/lib/helpPlan";
 import { evaluateOpenNow } from "@/lib/hoursParser";
 import { downloadEventIcs } from "@/lib/ics";
@@ -149,6 +150,27 @@ export function CommunityHubClient({
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locatingUser, setLocatingUser] = useState(false);
   const [geoMessage, setGeoMessage] = useState<string | null>(null);
+  const [areaSource, setAreaSource] = useState<"none" | "saved" | "edge" | "gps" | "manual">(
+    "none"
+  );
+  const [edgeHint, setEdgeHint] = useState<{
+    city: string | null;
+    state: string | null;
+    lat: number | null;
+    lng: number | null;
+  } | null>(null);
+  const initialHadUrlFiltersRef = useRef(
+    Boolean(
+      searchParams.get("states") ||
+        searchParams.get("counties") ||
+        searchParams.get("county") ||
+        searchParams.get("cities") ||
+        searchParams.get("q") ||
+        searchParams.get("cat") ||
+        searchParams.get("hud") ||
+        searchParams.get("events")
+    )
+  );
 
   const [activePathSlug, setActivePathSlug] = useState<string | null>(null);
   const [highlightedResourceId, setHighlightedResourceId] = useState<number | null>(null);
@@ -246,6 +268,65 @@ export function CommunityHubClient({
       const id = window.setTimeout(() => setOfflinePack(existingPack), 0);
       timersRef.current.push(id);
     }
+  }, []);
+
+  // Privacy-first 3-tier first-load location relevance (never overrides explicit URL filters):
+  // 1) Device-only remembered area (wiped on Quick Exit)
+  // 2) Anonymous AWS CloudFront edge geo hint (/api/geo — zero external API, zero IP logging)
+  // 3) Graceful 1-tap GPS / Location prompt if neither is available
+  useEffect(() => {
+    if (initialHadUrlFiltersRef.current) return;
+    let cancelled = false;
+
+    const saved = readAreaPreference();
+    if (saved) {
+      const id = window.setTimeout(() => {
+        if (cancelled) return;
+        setSelectedStates(saved.states);
+        setSelectedCounties(saved.counties);
+        setSelectedCities(saved.cities);
+        setAreaSource("saved");
+      }, 0);
+      timersRef.current.push(id);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    async function fetchEdgeGeoHint() {
+      try {
+        const res = await fetch("/api/geo", { cache: "no-store" });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          detected?: boolean;
+          state?: string | null;
+          city?: string | null;
+          lat?: number | null;
+          lng?: number | null;
+        };
+        if (cancelled || !data.detected) return;
+        setEdgeHint({
+          city: data.city ?? null,
+          state: data.state ?? null,
+          lat: typeof data.lat === "number" ? data.lat : null,
+          lng: typeof data.lng === "number" ? data.lng : null,
+        });
+        if (typeof data.lat === "number" && typeof data.lng === "number") {
+          setUserCoords({ lat: data.lat, lng: data.lng });
+          setAreaSource("edge");
+        } else if (data.state) {
+          setSelectedStates([data.state]);
+          setAreaSource("edge");
+        }
+      } catch {
+        // Ignore offline/network errors gracefully
+      }
+    }
+
+    fetchEdgeGeoHint();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -651,12 +732,41 @@ export function CommunityHubClient({
     setRemoteLimit(48);
     setRemoteResult(null);
     setUserCoords(null);
+    setAreaSource("none");
     setGeoMessage(null);
+    clearAreaPreference();
+  }
+
+  function handleUserStatesChange(next: string[]) {
+    setSelectedStates(next);
+    setAreaSource(next.length > 0 || selectedCounties.length > 0 || selectedCities.length > 0 ? "manual" : "none");
+    writeAreaPreference({ states: next, counties: selectedCounties, cities: selectedCities });
+  }
+
+  function handleUserCountiesChange(next: string[]) {
+    setSelectedCounties(next);
+    setAreaSource(selectedStates.length > 0 || next.length > 0 || selectedCities.length > 0 ? "manual" : "none");
+    writeAreaPreference({ states: selectedStates, counties: next, cities: selectedCities });
+  }
+
+  function handleUserCitiesChange(next: string[]) {
+    setSelectedCities(next);
+    setAreaSource(selectedStates.length > 0 || selectedCounties.length > 0 || next.length > 0 ? "manual" : "none");
+    writeAreaPreference({ states: selectedStates, counties: selectedCounties, cities: next });
+  }
+
+  function handleClearLocations() {
+    setSelectedStates([]);
+    setSelectedCounties([]);
+    setSelectedCities([]);
+    setAreaSource(userCoords ? (edgeHint ? "edge" : "gps") : "none");
+    clearAreaPreference();
   }
 
   function handleToggleNearMe() {
-    if (userCoords) {
+    if (userCoords && areaSource === "gps") {
       setUserCoords(null);
+      setAreaSource("none");
       setGeoMessage(null);
       return;
     }
@@ -672,6 +782,7 @@ export function CommunityHubClient({
           lat: Number(pos.coords.latitude.toFixed(4)),
           lng: Number(pos.coords.longitude.toFixed(4)),
         });
+        setAreaSource("gps");
         setLocatingUser(false);
         setLiveStatus("Sorted directory by closest verified help.");
       },
@@ -1209,24 +1320,20 @@ export function CommunityHubClient({
               selectedStates={selectedStates}
               selectedCounties={selectedCounties}
               selectedCities={selectedCities}
-              onChangeStates={setSelectedStates}
-              onChangeCounties={setSelectedCounties}
-              onChangeCities={setSelectedCities}
-              onClearLocations={() => {
-                setSelectedStates([]);
-                setSelectedCounties([]);
-                setSelectedCities([]);
-              }}
+              onChangeStates={handleUserStatesChange}
+              onChangeCounties={handleUserCountiesChange}
+              onChangeCities={handleUserCitiesChange}
+              onClearLocations={handleClearLocations}
               label={strings.allCounties}
             />
 
             <button
               type="button"
-              aria-pressed={userCoords !== null}
+              aria-pressed={areaSource === "gps"}
               disabled={locatingUser}
               onClick={handleToggleNearMe}
               className={
-                userCoords
+                areaSource === "gps"
                   ? "inline-flex min-h-10 items-center gap-1 rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white sm:min-h-8"
                   : "inline-flex min-h-10 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50 sm:min-h-8"
               }
@@ -1234,7 +1341,7 @@ export function CommunityHubClient({
               <span>
                 {locatingUser
                   ? strings.nearMeLocating
-                  : userCoords
+                  : areaSource === "gps"
                     ? `${strings.nearMeActive} ×`
                     : strings.nearMeAction}
               </span>
@@ -1341,6 +1448,62 @@ export function CommunityHubClient({
               {geoMessage}
             </p>
           )}
+
+          {/* Transparent Location Relevance Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-white/80 px-3 py-1.5 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {areaSource === "gps" ? (
+                <span className="font-medium text-[#0b5d56]">
+                  Sorted by your exact location (private — never stored)
+                </span>
+              ) : areaSource === "edge" && edgeHint ? (
+                <span>
+                  Showing help closest to{" "}
+                  <strong className="font-semibold text-slate-900">
+                    {edgeHint.city ? `${edgeHint.city}, ` : ""}
+                    {edgeHint.state ?? "your area"}
+                  </strong>{" "}
+                  (approximate)
+                </span>
+              ) : areaSource === "saved" ? (
+                <span>
+                  Showing your remembered area on this device
+                </span>
+              ) : hasLocationFilter ? (
+                <span>
+                  Filtered to{" "}
+                  <strong className="font-semibold text-slate-900">
+                    {[...selectedCities, ...selectedCounties.map((c) => `${c} County`), ...selectedStates].join(", ")}
+                  </strong>
+                </span>
+              ) : (
+                <span>
+                  Viewing all 50 states — use GPS or enter any ZIP/city above to sort closest first
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              {areaSource !== "gps" && (
+                <button
+                  type="button"
+                  disabled={locatingUser}
+                  onClick={handleToggleNearMe}
+                  className="font-medium text-[#0b5d56] hover:underline disabled:opacity-60"
+                >
+                  {locatingUser ? strings.nearMeLocating : "Use exact GPS"}
+                </button>
+              )}
+              {(areaSource !== "none" || hasLocationFilter) && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="font-medium text-slate-600 hover:text-slate-950 hover:underline"
+                >
+                  All 50 states
+                </button>
+              )}
+            </div>
+          </div>
 
           {/* Active multi-select location chips (shown only when locations are selected) */}
           {hasLocationFilter && (

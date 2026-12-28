@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { APP_CONFIG, LANGUAGES, type LangCode } from "@/lib/config";
 import { UI_STRINGS } from "@/lib/i18n";
 import { clearCachedBundle } from "@/lib/hubData";
+import { clearAreaPreference } from "@/lib/areaPreference";
 import { clearHelpPlanIds } from "@/lib/helpPlan";
 import { clearOfflinePack } from "@/lib/offlinePack";
 import { stopSpeaking } from "@/lib/speech";
@@ -31,6 +32,7 @@ export function AppShell({
   function handleQuickExit() {
     stopSpeaking();
     clearCachedBundle();
+    clearAreaPreference();
     clearHelpPlanIds();
     clearOfflinePack();
     try {
