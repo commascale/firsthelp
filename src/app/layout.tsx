@@ -27,6 +27,7 @@ const notoArabic = Noto_Sans_Arabic({
   subsets: ["arabic"],
   weight: ["400", "600", "700"],
   display: "swap",
+  preload: false,
 });
 
 const notoBengali = Noto_Sans_Bengali({
@@ -34,6 +35,7 @@ const notoBengali = Noto_Sans_Bengali({
   subsets: ["bengali"],
   weight: ["400", "600", "700"],
   display: "swap",
+  preload: false,
 });
 
 export const viewport: Viewport = {

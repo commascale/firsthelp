@@ -13,6 +13,7 @@ interface LocationFilterPopoverProps {
   onChangeCounties: (next: string[]) => void;
   onChangeCities: (next: string[]) => void;
   onClearLocations: () => void;
+  onOpenRequest?: () => void;
   label?: string;
 }
 
@@ -42,6 +43,7 @@ export function LocationFilterPopover({
   onChangeCounties,
   onChangeCities,
   onClearLocations,
+  onOpenRequest,
   label = "Location",
 }: LocationFilterPopoverProps) {
   const [open, setOpen] = useState(false);
@@ -169,7 +171,12 @@ export function LocationFilterPopover({
         type="button"
         aria-expanded={open}
         aria-haspopup="dialog"
-        onClick={() => setOpen((prev) => !prev)}
+        onPointerEnter={() => onOpenRequest?.()}
+        onFocus={() => onOpenRequest?.()}
+        onClick={() => {
+          onOpenRequest?.();
+          setOpen((prev) => !prev);
+        }}
         className={
           activeCount > 0
             ? "inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white sm:min-h-8"

@@ -86,14 +86,23 @@ function parseCsvParam(val: string | null): string[] {
   );
 }
 
+interface EdgeHintInfo {
+  city: string | null;
+  state: string | null;
+  lat: number | null;
+  lng: number | null;
+}
+
 interface CommunityHubClientProps {
   initialBundle?: HubBundle | null;
   initialQueryResult?: DirectoryQueryResult | null;
+  initialEdgeHint?: EdgeHintInfo | null;
 }
 
 export function CommunityHubClient({
   initialBundle = null,
   initialQueryResult = null,
+  initialEdgeHint = null,
 }: CommunityHubClientProps) {
   const searchParams = useSearchParams();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -155,18 +164,24 @@ export function CommunityHubClient({
   const [remoteLimit, setRemoteLimit] = useState(48);
   const [queryingRemote, setQueryingRemote] = useState(false);
   const [mapPins, setMapPins] = useState<MapPinRow[] | null>(null);
-  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [lazyFacets, setLazyFacets] = useState<HubBundle["location_facets"]>(
+    initialBundle?.location_facets && initialBundle.location_facets.length > 0
+      ? initialBundle.location_facets
+      : undefined
+  );
+  const facetsRequestedRef = useRef(Boolean(lazyFacets && lazyFacets.length > 0));
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(() =>
+    initialEdgeHint?.lat != null && initialEdgeHint?.lng != null
+      ? { lat: initialEdgeHint.lat, lng: initialEdgeHint.lng }
+      : null
+  );
   const [locatingUser, setLocatingUser] = useState(false);
   const [geoMessage, setGeoMessage] = useState<string | null>(null);
-  const [areaSource, setAreaSource] = useState<"none" | "saved" | "edge" | "gps" | "manual">(
-    "none"
+  const [areaSource, setAreaSource] = useState<"none" | "saved" | "edge" | "gps" | "manual">(() =>
+    initialEdgeHint ? "edge" : "none"
   );
-  const [edgeHint, setEdgeHint] = useState<{
-    city: string | null;
-    state: string | null;
-    lat: number | null;
-    lng: number | null;
-  } | null>(null);
+  const [edgeHint, setEdgeHint] = useState<EdgeHintInfo | null>(initialEdgeHint);
+  const ssrConsumedRef = useRef(Boolean(initialQueryResult));
   const initialHadUrlFiltersRef = useRef(
     Boolean(
       searchParams.get("states") ||
@@ -309,9 +324,25 @@ export function CommunityHubClient({
         setSelectedStates(saved.states);
         setSelectedCounties(saved.counties);
         setSelectedCities(saved.cities);
+        setUserCoords(null);
         setAreaSource("saved");
       }, 0);
       timersRef.current.push(id);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    // If SSR already read AWS CloudFront edge geo headers (0ms), skip the client /api/geo roundtrip completely!
+    if (initialEdgeHint) {
+      if (!initialEdgeHint.lat && initialEdgeHint.state) {
+        const id = window.setTimeout(() => {
+          if (!cancelled && initialEdgeHint.state) {
+            setSelectedStates([initialEdgeHint.state]);
+          }
+        }, 0);
+        timersRef.current.push(id);
+      }
       return () => {
         cancelled = true;
       };
@@ -370,7 +401,31 @@ export function CommunityHubClient({
     return () => {
       cancelled = true;
     };
+  }, [initialEdgeHint]);
+
+  const ensureLocationFacets = useCallback(() => {
+    if (facetsRequestedRef.current) return;
+    facetsRequestedRef.current = true;
+    fetch("/api/facets")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) {
+          setLazyFacets(rows);
+        } else {
+          facetsRequestedRef.current = false;
+        }
+      })
+      .catch(() => {
+        facetsRequestedRef.current = false;
+      });
   }, []);
+
+  // Low-priority idle prefetch of 3,338 location facets AFTER first paint so Location dropdown opens in 0ms
+  useEffect(() => {
+    if (facetsRequestedRef.current) return;
+    const id = window.setTimeout(() => ensureLocationFacets(), 1200);
+    return () => window.clearTimeout(id);
+  }, [ensureLocationFacets]);
 
   useEffect(() => {
     if (initialBundle) {
@@ -576,9 +631,13 @@ export function CommunityHubClient({
     );
   }, [selectedCategory, searchQuery]);
 
-  // Query all 3,154+ resources directly in Serverless PostgreSQL 17 whenever filters, search, or pagination change
+  // Query all 3,587+ resources directly in Serverless PostgreSQL 17 whenever filters, search, or pagination change
   useEffect(() => {
     if (!shouldQueryRemote) return;
+    if (ssrConsumedRef.current) {
+      ssrConsumedRef.current = false;
+      return;
+    }
 
     let cancelled = false;
     const timer = window.setTimeout(async () => {
@@ -1587,7 +1646,7 @@ export function CommunityHubClient({
           <div className="flex flex-wrap items-center gap-2">
             <LocationFilterPopover
               resources={resources}
-              locationFacets={bundle?.location_facets}
+              locationFacets={lazyFacets ?? bundle?.location_facets}
               selectedStates={selectedStates}
               selectedCounties={selectedCounties}
               selectedCities={selectedCities}
@@ -1595,6 +1654,7 @@ export function CommunityHubClient({
               onChangeCounties={handleUserCountiesChange}
               onChangeCities={handleUserCitiesChange}
               onClearLocations={handleClearLocations}
+              onOpenRequest={ensureLocationFacets}
               label={strings.allCounties}
             />
 
