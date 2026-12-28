@@ -4,11 +4,12 @@ export interface CategoryTheme {
   dot: string;
   badgeBg: string;
   badgeText: string;
-  medallionBg: string;
-  medallionText: string;
-  topBorder: string;
-  activeBorder: string;
-  activeBg: string;
+  solidBg: string;
+  cardTint: string;
+  cardBorder: string;
+  cardRing: string;
+  sideAccent: string;
+  activeChipBg: string;
 }
 
 export const CATEGORY_THEME: Record<CategoryCode, CategoryTheme> = {
@@ -16,61 +17,67 @@ export const CATEGORY_THEME: Record<CategoryCode, CategoryTheme> = {
     dot: "bg-[#0b5d56]",
     badgeBg: "bg-teal-50",
     badgeText: "text-[#0b5d56]",
-    medallionBg: "bg-teal-100/80",
-    medallionText: "text-[#0b5d56]",
-    topBorder: "border-t-[#0b5d56]",
-    activeBorder: "border-[#0b5d56]",
-    activeBg: "bg-teal-50/80",
+    solidBg: "bg-[#0b5d56]",
+    cardTint: "bg-gradient-to-br from-teal-50/90 via-white to-emerald-50/40",
+    cardBorder: "border-teal-200/80",
+    cardRing: "ring-[#0b5d56]",
+    sideAccent: "border-s-[#0b5d56]",
+    activeChipBg: "bg-[#0b5d56]",
   },
   food: {
     dot: "bg-emerald-600",
     badgeBg: "bg-emerald-50",
     badgeText: "text-emerald-800",
-    medallionBg: "bg-emerald-100/80",
-    medallionText: "text-emerald-800",
-    topBorder: "border-t-emerald-600",
-    activeBorder: "border-emerald-600",
-    activeBg: "bg-emerald-50/80",
+    solidBg: "bg-emerald-600",
+    cardTint: "bg-gradient-to-br from-emerald-50/90 via-white to-lime-50/40",
+    cardBorder: "border-emerald-200/80",
+    cardRing: "ring-emerald-600",
+    sideAccent: "border-s-emerald-600",
+    activeChipBg: "bg-emerald-700",
   },
   addiction: {
     dot: "bg-rose-600",
     badgeBg: "bg-rose-50",
     badgeText: "text-rose-800",
-    medallionBg: "bg-rose-100/80",
-    medallionText: "text-rose-800",
-    topBorder: "border-t-rose-600",
-    activeBorder: "border-rose-600",
-    activeBg: "bg-rose-50/80",
+    solidBg: "bg-rose-600",
+    cardTint: "bg-gradient-to-br from-rose-50/90 via-white to-orange-50/35",
+    cardBorder: "border-rose-200/80",
+    cardRing: "ring-rose-600",
+    sideAccent: "border-s-rose-600",
+    activeChipBg: "bg-rose-700",
   },
   housing: {
     dot: "bg-amber-600",
     badgeBg: "bg-amber-50",
     badgeText: "text-amber-900",
-    medallionBg: "bg-amber-100/80",
-    medallionText: "text-amber-900",
-    topBorder: "border-t-amber-600",
-    activeBorder: "border-amber-600",
-    activeBg: "bg-amber-50/80",
+    solidBg: "bg-amber-600",
+    cardTint: "bg-gradient-to-br from-amber-50/95 via-white to-yellow-50/40",
+    cardBorder: "border-amber-200/90",
+    cardRing: "ring-amber-600",
+    sideAccent: "border-s-amber-500",
+    activeChipBg: "bg-amber-700",
   },
   health: {
     dot: "bg-sky-600",
     badgeBg: "bg-sky-50",
     badgeText: "text-sky-800",
-    medallionBg: "bg-sky-100/80",
-    medallionText: "text-sky-800",
-    topBorder: "border-t-sky-600",
-    activeBorder: "border-sky-600",
-    activeBg: "bg-sky-50/80",
+    solidBg: "bg-sky-600",
+    cardTint: "bg-gradient-to-br from-sky-50/90 via-white to-cyan-50/40",
+    cardBorder: "border-sky-200/80",
+    cardRing: "ring-sky-600",
+    sideAccent: "border-s-sky-600",
+    activeChipBg: "bg-sky-700",
   },
   legal: {
     dot: "bg-indigo-600",
     badgeBg: "bg-indigo-50",
     badgeText: "text-indigo-800",
-    medallionBg: "bg-indigo-100/80",
-    medallionText: "text-indigo-800",
-    topBorder: "border-t-indigo-600",
-    activeBorder: "border-indigo-600",
-    activeBg: "bg-indigo-50/80",
+    solidBg: "bg-indigo-600",
+    cardTint: "bg-gradient-to-br from-indigo-50/90 via-white to-violet-50/40",
+    cardBorder: "border-indigo-200/80",
+    cardRing: "ring-indigo-600",
+    sideAccent: "border-s-indigo-600",
+    activeChipBg: "bg-indigo-700",
   },
 };
 

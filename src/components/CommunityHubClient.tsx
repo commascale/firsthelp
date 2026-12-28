@@ -1149,68 +1149,113 @@ export function CommunityHubClient({
       </div>
       <div ref={scrollSentinelRef} aria-hidden="true" className="h-px w-full" />
 
-      {/* BAND 1: Calm Architectural Hero & Elevated Search Stage */}
-      <section className="border-b border-teal-900/10 bg-[#e9f2ef]">
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0 max-w-2xl">
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold tracking-wide text-[#0b5d56]">
-                <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-emerald-600" />
+      {/* BAND 1: Signature Deep Forest-Emerald Atmospheric Hero */}
+      <section className="fh-hero-surface overflow-x-clip border-b border-teal-950/20 text-white">
+        <div aria-hidden="true" className="fh-hero-dots pointer-events-none absolute inset-0 opacity-45" />
+        <div className="relative mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
+          <div className="grid items-center gap-6 lg:grid-cols-[1.35fr_0.85fr] lg:gap-10">
+            <div className="min-w-0">
+              <p className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-emerald-100 backdrop-blur-xs">
+                <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-amber-300 motion-safe:animate-pulse" />
                 <span>
-                  {(bundle?.stats?.total_resources ?? 3587).toLocaleString()} verified services ·{" "}
-                  100% of U.S. counties · Free &amp; anonymous
+                  {(bundle?.stats?.total_resources ?? 3587).toLocaleString()} verified services · 100% of U.S. counties
                 </span>
               </p>
-              <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-950 sm:text-4xl">
+              <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-5xl sm:leading-[1.08]">
                 {strings.heroTitle}
               </h1>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-700 sm:text-base">
+              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-teal-100/90 sm:text-base">
                 {strings.heroSubtitle}
               </p>
-            </div>
-            <div className="no-print hidden shrink-0 items-center gap-2 sm:flex">
-              <Link
-                href={guideHref}
-                className="inline-flex min-h-9 items-center rounded-lg border border-teal-900/15 bg-white/90 px-3.5 text-xs font-medium text-slate-800 shadow-2xs transition hover:bg-white"
-              >
-                {strings.printChecklist} &amp; QR
-              </Link>
-              <Link
-                href={`/guide?lang=${lang}&mode=tearoff`}
-                className="inline-flex min-h-9 items-center rounded-lg border border-teal-900/15 bg-white/90 px-3.5 text-xs font-medium text-slate-800 shadow-2xs transition hover:bg-white"
-              >
-                Tear-Off Flyer
-              </Link>
-            </div>
-          </div>
 
-          <div className="no-print mt-5">
-            <UniversalSearchBar
-              lang={lang}
-              strings={strings}
-              query={searchQuery}
-              searchIndex={searchIndex}
-              onQueryChange={(q) => {
-                setSearchQuery(q);
-                setHighlightedResourceId(null);
-              }}
-              onSelectHit={handleSelectUniversalHit}
-              inputRef={searchInputRef}
-            />
+              <div className="no-print mt-5">
+                <UniversalSearchBar
+                  lang={lang}
+                  strings={strings}
+                  query={searchQuery}
+                  searchIndex={searchIndex}
+                  onQueryChange={(q) => {
+                    setSearchQuery(q);
+                    setHighlightedResourceId(null);
+                  }}
+                  onSelectHit={handleSelectUniversalHit}
+                  inputRef={searchInputRef}
+                  darkSurface
+                  onNearMeTap={handleToggleNearMe}
+                  locatingUser={locatingUser}
+                />
+              </div>
+            </div>
+
+            {/* Desktop National Coverage & Instant Tools Glass Card */}
+            <div className="no-print hidden rounded-2xl border border-white/15 bg-white/[0.08] p-5 backdrop-blur-md lg:block">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-widest text-amber-200">
+                  Live Nationwide Coverage
+                </span>
+                <span className="rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200">
+                  $0 Always Free
+                </span>
+              </div>
+
+              <dl className="mt-3.5 grid grid-cols-2 gap-2.5">
+                <div className="rounded-xl border border-white/10 bg-black/15 px-3.5 py-2.5">
+                  <dt className="text-[11px] font-medium text-teal-100/75">Verified Services</dt>
+                  <dd className="mt-0.5 font-[var(--font-display)] text-2xl font-extrabold tabular-nums text-white">
+                    {(bundle?.stats?.total_resources ?? 3587).toLocaleString()}
+                  </dd>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-black/15 px-3.5 py-2.5">
+                  <dt className="text-[11px] font-medium text-teal-100/75">U.S. Counties</dt>
+                  <dd className="mt-0.5 font-[var(--font-display)] text-2xl font-extrabold tabular-nums text-white">
+                    100%
+                  </dd>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-black/15 px-3.5 py-2.5">
+                  <dt className="text-[11px] font-medium text-teal-100/75">HUD High-Need</dt>
+                  <dd className="mt-0.5 font-[var(--font-display)] text-xl font-bold tabular-nums text-amber-200">
+                    {(bundle?.stats?.hud_high_need_count ?? 2519).toLocaleString()}
+                  </dd>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-black/15 px-3.5 py-2.5">
+                  <dt className="text-[11px] font-medium text-teal-100/75">Languages</dt>
+                  <dd className="mt-0.5 font-[var(--font-display)] text-xl font-bold text-white">
+                    5 · RTL
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/12 pt-3.5">
+                <Link
+                  href={guideHref}
+                  className="inline-flex min-h-9 flex-1 items-center justify-center rounded-xl bg-white px-3 text-xs font-semibold text-[#063b36] shadow-xs transition hover:bg-amber-50"
+                >
+                  {strings.printChecklist} &amp; QR
+                </Link>
+                <Link
+                  href={`/guide?lang=${lang}&mode=tearoff`}
+                  className="inline-flex min-h-9 flex-1 items-center justify-center rounded-xl border border-white/25 bg-white/10 px-3 text-xs font-semibold text-white transition hover:bg-white/20"
+                >
+                  Tear-Off Flyer
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* BAND 2: Crisp White Situation Spotlight Launcher */}
-      <section className="border-b border-slate-200 bg-white" aria-labelledby="starter-paths-heading">
-        <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-6">
+      {/* BAND 2: Expressive Tinted Situation Bento Launcher */}
+      <section className="border-b border-slate-200/90 bg-white" aria-labelledby="starter-paths-heading">
+        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-7">
           <div className="flex items-baseline justify-between gap-3">
-            <h2
-              id="starter-paths-heading"
-              className="text-xs font-bold uppercase tracking-wider text-slate-500"
-            >
-              {strings.starterPathsTitle}
-            </h2>
+            <div>
+              <h2
+                id="starter-paths-heading"
+                className="text-xs font-extrabold uppercase tracking-widest text-slate-500"
+              >
+                {strings.starterPathsTitle}
+              </h2>
+            </div>
             {activeStarterPath && (
               <button
                 type="button"
@@ -1225,7 +1270,7 @@ export function CommunityHubClient({
             )}
           </div>
 
-          <div className="no-scrollbar -mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
+          <div className="no-scrollbar -mx-4 mt-3.5 flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-1.5 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
             {starterPaths.map((path) => {
               const ptr = pathTranslations[path.id];
               const isSelected = activePathSlug === path.slug;
@@ -1240,31 +1285,31 @@ export function CommunityHubClient({
                     setActivePathSlug(nextSlug);
                     setSelectedCategory(nextSlug ? path.category : "all");
                   }}
-                  className={
+                  className={`group flex w-[78vw] max-w-xs shrink-0 snap-start flex-col justify-between rounded-2xl border ${theme.cardBorder} ${theme.cardTint} p-4.5 text-start transition duration-200 hover:-translate-y-1 hover:shadow-lg lg:w-auto lg:max-w-none ${
                     isSelected
-                      ? `group flex w-[76vw] max-w-xs shrink-0 snap-start flex-col justify-between rounded-xl border border-t-[3px] ${theme.activeBorder} ${theme.topBorder} ${theme.activeBg} p-4 text-start shadow-sm transition lg:w-auto lg:max-w-none`
-                      : `group flex w-[76vw] max-w-xs shrink-0 snap-start flex-col justify-between rounded-xl border border-slate-200 border-t-[3px] ${theme.topBorder} bg-white p-4 text-start shadow-2xs transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md lg:w-auto lg:max-w-none`
-                  }
+                      ? `ring-2 ${theme.cardRing} ring-offset-2 shadow-md`
+                      : "shadow-xs"
+                  }`}
                 >
                   <div>
                     <div className="flex w-full items-center justify-between gap-2">
                       <span
-                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${theme.medallionBg} ${theme.medallionText}`}
+                        className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${theme.solidBg} text-white shadow-sm transition group-hover:scale-105`}
                       >
-                        <CategoryIcon category={path.category} className="h-4 w-4" />
+                        <CategoryIcon category={path.category} className="h-5 w-5" />
                       </span>
                       <span
                         aria-hidden="true"
-                        className={`text-xs font-semibold transition ${
+                        className={`inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-xs font-bold shadow-2xs transition ${
                           isSelected
                             ? theme.badgeText
-                            : "text-slate-400 group-hover:translate-x-0.5 group-hover:text-slate-700"
+                            : "text-slate-500 group-hover:translate-x-0.5 group-hover:text-slate-900"
                         }`}
                       >
                         {isSelected ? "▾" : "→"}
                       </span>
                     </div>
-                    <span className="mt-3 block text-sm font-semibold text-slate-950">
+                    <span className="mt-3.5 block font-[var(--font-display)] text-[15px] font-bold tracking-tight text-slate-950">
                       {ptr?.title ?? path.slug}
                     </span>
                     <p className="mt-1 text-xs leading-relaxed text-slate-600 line-clamp-2">
@@ -1277,14 +1322,14 @@ export function CommunityHubClient({
           </div>
 
           {activeStarterPath?.tr?.steps_json && activeStarterPath.tr.steps_json.length > 0 && (
-            <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50/40 p-4">
-              <p className="text-sm font-semibold text-slate-950">
+            <div className="mt-4 rounded-2xl border border-teal-200 bg-teal-50/50 p-4">
+              <p className="font-[var(--font-display)] text-sm font-bold text-slate-950">
                 {activeStarterPath.tr.title}
               </p>
-              <ol className="mt-2 grid gap-2.5 text-xs leading-relaxed text-slate-700 sm:grid-cols-3">
+              <ol className="mt-2.5 grid gap-3 text-xs leading-relaxed text-slate-700 sm:grid-cols-3">
                 {activeStarterPath.tr.steps_json.map((step, i) => (
-                  <li key={i} className="flex gap-2">
-                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0b5d56] text-[11px] font-bold text-white">
+                  <li key={i} className="flex gap-2.5">
+                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#063b36] text-xs font-bold text-white">
                       {i + 1}
                     </span>
                     <span>{step}</span>
@@ -1296,56 +1341,72 @@ export function CommunityHubClient({
         </div>
       </section>
 
-      {/* BAND 3: Highlighted "Pop-Ups Happening This Week" Feature Strip */}
+      {/* BAND 3: Editorial Date-Stamped "Pop-Ups Happening This Week" Feature Strip */}
       {spotlightEvents.length > 0 && viewMode === "list" && !searchQuery.trim() && (
         <section
           aria-labelledby="spotlight-popups-heading"
-          className="no-print border-b border-amber-200/80 bg-[#fdf8ee]"
+          className="no-print border-b border-amber-200/80 bg-gradient-to-r from-[#fef7e6] via-[#fdf4dc] to-[#fef8eb]"
         >
-          <div className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
+          <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="inline-flex h-2 w-2 rounded-full bg-amber-600" aria-hidden="true" />
+                <span className="inline-flex h-2.5 w-2.5 rounded-full bg-amber-600 motion-safe:animate-pulse" aria-hidden="true" />
                 <h2
                   id="spotlight-popups-heading"
-                  className="text-xs font-bold uppercase tracking-wider text-amber-950"
+                  className="text-xs font-extrabold uppercase tracking-widest text-amber-950"
                 >
-                  {strings.filterEvents} ({bundle?.stats?.active_events_count ?? spotlightEvents.length} nationwide)
+                  {strings.filterEvents} · {bundle?.stats?.active_events_count ?? spotlightEvents.length} nationwide
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setViewMode("calendar")}
-                className="text-xs font-semibold text-amber-900 hover:underline"
+                className="inline-flex items-center gap-1 rounded-full bg-amber-900/10 px-3 py-1 text-xs font-bold text-amber-950 transition hover:bg-amber-900/15"
               >
-                Open full {strings.calendarView} →
+                <span>Open {strings.calendarView}</span>
+                <span aria-hidden="true">→</span>
               </button>
             </div>
 
-            <div className="no-scrollbar -mx-4 mt-2.5 flex gap-3 overflow-x-auto px-4 pb-0.5 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
+            <div className="no-scrollbar -mx-4 mt-3 flex gap-3.5 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
               {spotlightEvents.map((ev) => {
                 const tr = translations[ev.id];
+                const dt = ev.event_starts_at ? new Date(ev.event_starts_at) : null;
+                const monthLabel = dt && !Number.isNaN(dt.getTime())
+                  ? dt.toLocaleDateString("en-US", { month: "short" }).toUpperCase()
+                  : "NOW";
+                const dayLabel = dt && !Number.isNaN(dt.getTime())
+                  ? String(dt.getDate())
+                  : "•";
                 return (
                   <button
                     key={ev.id}
                     type="button"
                     onClick={() => jumpToResourceCard(ev.id)}
-                    className="flex w-[78vw] max-w-sm shrink-0 flex-col justify-between rounded-xl border border-amber-200/90 bg-white px-3.5 py-3 text-start shadow-2xs transition hover:border-amber-400 hover:shadow-sm md:w-auto md:max-w-none"
+                    className="group flex w-[82vw] max-w-sm shrink-0 items-center gap-3.5 rounded-2xl border border-amber-200/90 bg-white p-3.5 text-start shadow-xs transition hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-md md:w-auto md:max-w-none"
                   >
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="rounded-md bg-amber-100 px-2 py-0.5 font-semibold text-amber-950">
-                        {ev.event_starts_at ? formatShortDate(ev.event_starts_at, lang) : strings.popUpBadge}
+                    <div
+                      aria-hidden="true"
+                      className="flex h-13 w-13 shrink-0 flex-col items-center justify-center rounded-xl bg-gradient-to-b from-amber-500 to-amber-600 text-white shadow-xs"
+                    >
+                      <span className="text-[10px] font-bold tracking-wider text-amber-100">
+                        {monthLabel}
                       </span>
-                      <span className="font-medium text-slate-500">
-                        {ev.city}, {ev.state}
+                      <span className="font-[var(--font-display)] text-lg font-extrabold leading-none">
+                        {dayLabel}
                       </span>
                     </div>
-                    <p className="mt-1.5 line-clamp-1 text-xs font-semibold text-slate-950">
-                      {tr?.title ?? ev.org_name}
-                    </p>
-                    <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-600">
-                      {ev.hours_summary}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <span className="inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
+                        {ev.city}, {ev.state}
+                      </span>
+                      <p className="mt-1 line-clamp-1 font-[var(--font-display)] text-sm font-bold text-slate-950 group-hover:text-[#0b5d56]">
+                        {tr?.title ?? ev.org_name}
+                      </p>
+                      <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
+                        {ev.hours_summary}
+                      </p>
+                    </div>
                   </button>
                 );
               })}
@@ -1455,8 +1516,8 @@ export function CommunityHubClient({
           </div>
         </div>
 
-        {/* Cohesive White Filter Dock */}
-        <div className="no-print mt-3.5 space-y-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs sm:p-4">
+        {/* Cohesive Elevated Filter Dock */}
+        <div className="no-print mt-4 space-y-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-sm sm:p-4">
           <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
             <button
               type="button"
@@ -1467,8 +1528,8 @@ export function CommunityHubClient({
               }}
               className={
                 selectedCategory === "all"
-                  ? "inline-flex min-h-10 shrink-0 items-center rounded-lg bg-slate-900 px-3.5 text-xs font-semibold text-white sm:min-h-8"
-                  : "inline-flex min-h-10 shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50 px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-100 sm:min-h-8"
+                  ? "inline-flex min-h-10 shrink-0 items-center rounded-full bg-slate-950 px-4 text-xs font-semibold text-white shadow-xs sm:min-h-8"
+                  : "inline-flex min-h-10 shrink-0 items-center rounded-full border border-slate-200 bg-slate-50 px-4 text-xs font-medium text-slate-700 hover:bg-slate-100 sm:min-h-8"
               }
             >
               {strings.allCategories}
@@ -1487,8 +1548,8 @@ export function CommunityHubClient({
                   }}
                   className={
                     active
-                      ? "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#0b5d56] px-3 text-xs font-semibold text-white sm:min-h-8"
-                      : "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:min-h-8"
+                      ? `inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full ${theme.activeChipBg} px-3.5 text-xs font-semibold text-white shadow-xs sm:min-h-8`
+                      : "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 sm:min-h-8"
                   }
                 >
                   <span
@@ -1792,7 +1853,7 @@ export function CommunityHubClient({
           </div>
         ) : (
           <>
-            <div className="mt-4 grid gap-3.5 md:grid-cols-2">
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
               {visibleResources.map((item) => {
                 const tr = translations[item.id];
                 const reportFeedback = reportResults[item.id];
@@ -1805,39 +1866,48 @@ export function CommunityHubClient({
                 const isConfidential = Boolean(item.is_confidential_location);
                 const isOpenRightNow = Boolean(openStatusMap[item.id]?.isOpen);
                 const catTheme = CATEGORY_THEME[item.category] ?? CATEGORY_THEME.newcomer;
+                const quickFacts = [
+                  item.no_id_required ? strings.noIdBadge : null,
+                  item.walk_in ? strings.walkInBadge : null,
+                  item.hud_need_tier === "high_priority" ? "HUD High-Need" : null,
+                  item.irs_ein ? "IRS 501(c)(3)" : null,
+                  item.is_faith_based ? "Open to all" : null,
+                ].filter(Boolean) as string[];
 
                 return (
                   <article
                     key={item.id}
                     id={`resource-card-${item.id}`}
                     tabIndex={-1}
-                    className={`flex flex-col justify-between rounded-2xl border bg-white p-4 shadow-xs transition hover:shadow-md sm:p-5 ${
+                    className={`fh-card flex flex-col justify-between rounded-2xl border border-s-4 bg-white p-5 ${
                       item.is_event
-                        ? "border-amber-300/90 border-t-4 border-t-amber-500"
-                        : "border-slate-200/90"
+                        ? "border-amber-300/90 border-s-amber-500"
+                        : `border-slate-200/90 ${catTheme.sideAccent}`
                     } ${
                       isHighlighted ? "ring-2 ring-[#0b5d56] ring-offset-2" : ""
                     }`}
                   >
                     <div>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                      <header className="flex items-start justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
                           <span
-                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold ${catTheme.badgeBg} ${catTheme.badgeText}`}
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-semibold ${catTheme.badgeBg} ${catTheme.badgeText}`}
                           >
                             <CategoryIcon category={item.category} className="h-3.5 w-3.5" />
                             <span>{strings.categories[item.category]}</span>
                           </span>
-                          <span className="font-medium text-slate-600">
-                            {item.city}, {item.state}
-                          </span>
+                          {item.is_event && (
+                            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 font-semibold text-amber-950">
+                              {strings.popUpBadge}
+                            </span>
+                          )}
                           {typeof item.distance_miles === "number" && (
-                            <span className="rounded-md bg-teal-50 px-1.5 py-0.5 font-semibold text-[#0b5d56]">
+                            <span className="rounded-full bg-teal-50 px-2 py-0.5 font-semibold tabular-nums text-[#0b5d56]">
                               {item.distance_miles.toFixed(1)} {strings.milesAway}
                             </span>
                           )}
                           {isOpenRightNow && (
-                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-800">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800">
                               <span
                                 aria-hidden="true"
                                 className="h-1.5 w-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse"
@@ -1845,58 +1915,51 @@ export function CommunityHubClient({
                               <span>{strings.openNowLabel}</span>
                             </span>
                           )}
-                          {item.hud_need_tier === "high_priority" && (
-                            <span
-                              title={item.hud_need_note ?? "HUD High-Need Priority Area"}
-                              className="font-medium text-[#0b5d56]"
-                            >
-                              · HUD High-Need
-                            </span>
-                          )}
-                          {item.irs_ein && (
-                            <span
-                              title={`IRS 501(c)(3) Verified · EIN ${item.irs_ein}`}
-                              className="text-slate-500"
-                            >
-                              · 501(c)(3)
-                            </span>
-                          )}
-                          {item.is_faith_based && (
-                            <span className="text-slate-500">· Open to all</span>
-                          )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {item.is_event && (
-                            <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-950">
-                              {strings.popUpBadge}
-                            </span>
-                          )}
-                          {item.no_id_required && (
-                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                              {strings.noIdBadge}
-                            </span>
-                          )}
-                          {item.walk_in && (
-                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                              {strings.walkInBadge}
-                            </span>
-                          )}
-                        </div>
-                      </div>
 
-                      <h3 className="mt-2 text-base font-semibold leading-snug text-slate-950">
+                        <button
+                          type="button"
+                          aria-pressed={isSaved}
+                          onClick={() => toggleSavedResource(item.id)}
+                          className={
+                            isSaved
+                              ? "no-print inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full bg-teal-50 px-2.5 text-xs font-semibold text-[#0b5d56] ring-1 ring-teal-200 transition hover:bg-teal-100"
+                              : "no-print inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition hover:border-teal-300 hover:bg-teal-50/50 hover:text-[#0b5d56]"
+                          }
+                        >
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                            className="h-3.5 w-3.5"
+                            fill={isSaved ? "currentColor" : "none"}
+                            stroke="currentColor"
+                            strokeWidth="2"
+                          >
+                            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                          </svg>
+                          <span>{isSaved ? strings.savedAction : strings.saveAction}</span>
+                        </button>
+                      </header>
+
+                      <h3 className="mt-3 text-lg font-bold leading-snug tracking-tight text-slate-950">
                         {tr?.title ?? item.org_name}
                       </h3>
                       {tr?.title && tr.title !== item.org_name && (
-                        <p className="mt-0.5 text-xs text-slate-500">{item.org_name}</p>
+                        <p className="mt-0.5 text-xs font-medium text-slate-500">{item.org_name}</p>
                       )}
 
-                      <p className="mt-2 text-sm leading-relaxed text-slate-700">
+                      <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
                         {tr?.plain_summary ?? item.hours_summary}
                       </p>
 
+                      {quickFacts.length > 0 && (
+                        <p className="mt-2.5 text-xs font-medium text-slate-500">
+                          {quickFacts.join(" · ")}
+                        </p>
+                      )}
+
                       {item.live_status && item.live_status !== "normal" && (
-                        <p className="mt-2 rounded-md border border-amber-200 bg-amber-50/80 px-2.5 py-1 text-xs font-medium text-amber-950">
+                        <p className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-1.5 text-xs font-medium text-amber-950">
                           {item.live_status === "limited_today"
                             ? "Limited capacity today"
                             : "High demand today"}
@@ -1910,19 +1973,31 @@ export function CommunityHubClient({
                         </p>
                       )}
 
-                      <dl className="mt-3 space-y-1 border-t border-slate-100 pt-2.5 text-xs text-slate-700">
-                        <div>
-                          <dt className="inline font-medium text-slate-900">
-                            {strings.hoursLabel}:{" "}
-                          </dt>
-                          <dd className="inline">{item.hours_summary}</dd>
+                      <dl className="mt-3.5 space-y-1.5 rounded-xl bg-slate-50/90 px-3.5 py-2.5 text-xs text-slate-700">
+                        <div className="flex items-start gap-2">
+                          <svg aria-hidden="true" viewBox="0 0 24 24" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M12 7v5l3 2" strokeLinecap="round" />
+                          </svg>
+                          <div>
+                            <dt className="sr-only">{strings.hoursLabel}</dt>
+                            <dd>{item.hours_summary}</dd>
+                          </div>
                         </div>
-                        <div className="text-slate-600">
-                          {isConfidential ? (
-                            strings.confidentialNote
-                          ) : (
-                            <bdi dir="ltr">{item.address}</bdi>
-                          )}
+                        <div className="flex items-start gap-2 text-slate-600">
+                          <svg aria-hidden="true" viewBox="0 0 24 24" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M12 21s-6-5.5-6-10a6 6 0 1 1 12 0c0 4.5-6 10-6 10Z" />
+                            <circle cx="12" cy="11" r="2" />
+                          </svg>
+                          <div>
+                            {isConfidential ? (
+                              strings.confidentialNote
+                            ) : (
+                              <bdi dir="ltr">
+                                {item.address} · <span className="font-medium text-slate-800">{item.city}, {item.state}</span>
+                              </bdi>
+                            )}
+                          </div>
                         </div>
                       </dl>
 
@@ -1953,7 +2028,7 @@ export function CommunityHubClient({
                                 [item.id]: !prev[item.id],
                               }))
                             }
-                            className="inline-flex min-h-9 items-center gap-1 text-xs font-medium text-[#0b5d56] hover:underline"
+                            className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-[#0b5d56] hover:underline"
                           >
                             <span>
                               {isExpanded ? strings.hideSteps : strings.showSteps}
@@ -1964,11 +2039,11 @@ export function CommunityHubClient({
                           {isExpanded && (
                             <div
                               id={`steps-panel-${item.id}`}
-                              className="mt-2 space-y-2 border-t border-slate-100 pt-2.5 text-xs text-slate-700"
+                              className="mt-2 space-y-2 rounded-xl border border-teal-100 bg-teal-50/40 p-3 text-xs text-slate-700"
                             >
                               {tr?.what_to_bring && (
                                 <p>
-                                  <strong className="font-medium text-slate-900">
+                                  <strong className="font-semibold text-slate-900">
                                     {strings.whatToBring}:{" "}
                                   </strong>
                                   {tr.what_to_bring}
@@ -1977,7 +2052,7 @@ export function CommunityHubClient({
                               {tr?.how_to_start_steps &&
                                 tr.how_to_start_steps.length > 0 && (
                                   <div>
-                                    <p className="font-medium text-slate-900">
+                                    <p className="font-semibold text-slate-900">
                                       {strings.howToStart}
                                     </p>
                                     <ol className="mt-1 list-decimal space-y-1 ps-4">
@@ -1993,7 +2068,7 @@ export function CommunityHubClient({
                       )}
                     </div>
 
-                    <div className="no-print mt-4 border-t border-slate-100 pt-3">
+                    <footer className="no-print mt-4 border-t border-slate-100 pt-3.5">
                       <div
                         className={`grid gap-2 ${
                           isConfidential ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"
@@ -2002,8 +2077,11 @@ export function CommunityHubClient({
                         {telHref ? (
                           <a
                             href={telHref}
-                            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-[#0b5d56] px-3 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#084742]"
+                            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#063b36] px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#0b5d56]"
                           >
+                            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2">
+                              <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z" />
+                            </svg>
                             <span>{strings.callAction}:</span>
                             <bdi dir="ltr">{item.phone}</bdi>
                           </a>
@@ -2012,9 +2090,10 @@ export function CommunityHubClient({
                             href={safeSrcUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#0b5d56] px-3 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#084742]"
+                            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#063b36] px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#0b5d56]"
                           >
-                            {strings.officialSource}
+                            <span>{strings.officialSource}</span>
+                            <span aria-hidden="true">↗</span>
                           </a>
                         )}
 
@@ -2023,27 +2102,18 @@ export function CommunityHubClient({
                             href={mapsDirectionUrl(item.address, item.org_name)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 transition hover:bg-slate-50"
+                            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50"
                           >
-                            {strings.directionsAction}
+                            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5 text-slate-500" fill="none" stroke="currentColor" strokeWidth="2.1">
+                              <polygon points="3 11 22 2 13 21 11 13 3 11" />
+                            </svg>
+                            <span>{strings.directionsAction}</span>
                           </a>
                         )}
                       </div>
 
                       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                         <div className="flex flex-wrap items-center gap-3">
-                          <button
-                            type="button"
-                            aria-pressed={isSaved}
-                            onClick={() => toggleSavedResource(item.id)}
-                            className={
-                              isSaved
-                                ? "inline-flex min-h-8 items-center font-semibold text-[#0b5d56] hover:underline"
-                                : "inline-flex min-h-8 items-center text-slate-600 hover:text-[#0b5d56] hover:underline"
-                            }
-                          >
-                            {isSaved ? strings.savedAction : strings.saveAction}
-                          </button>
                           <a
                             href={safeSrcUrl}
                             target="_blank"
@@ -2095,7 +2165,7 @@ export function CommunityHubClient({
                         </div>
 
                         <div className="flex items-center gap-3">
-                          <span>
+                          <span className="text-[11px] text-slate-400">
                             {strings.verifiedLabel}{" "}
                             {formatShortDate(item.last_verified_at, lang)}
                           </span>
@@ -2106,7 +2176,7 @@ export function CommunityHubClient({
                             onClick={() =>
                               setReportingId(isReporting ? null : item.id)
                             }
-                            className="min-h-8 text-slate-500 hover:text-red-700 hover:underline disabled:text-emerald-700 disabled:no-underline"
+                            className="min-h-8 text-[11px] text-slate-500 hover:text-red-700 hover:underline disabled:text-emerald-700 disabled:no-underline"
                           >
                             {reportFeedback ? strings.flaggedThanks : strings.flagOutdated}
                           </button>
@@ -2130,7 +2200,7 @@ export function CommunityHubClient({
                           onCancel={() => setReportingId(null)}
                         />
                       )}
-                    </div>
+                    </footer>
                   </article>
                 );
               })}
@@ -2161,7 +2231,7 @@ export function CommunityHubClient({
       </section>
       </div>
 
-      {/* Floating Bottom-Center Map / List Pill (Airbnb-style thumb utility) */}
+      {/* Floating Bottom-Center Map / List Pill (Frosted Dark-Emerald Glass) */}
       <div className="no-print pointer-events-none fixed inset-x-0 bottom-[4.5rem] z-30 flex items-center justify-center px-4 md:bottom-6">
         <button
           type="button"
@@ -2171,18 +2241,18 @@ export function CommunityHubClient({
               .getElementById("directory-heading")
               ?.scrollIntoView({ behavior: "smooth", block: "start" });
           }}
-          className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-slate-950 px-5 text-xs font-semibold text-white shadow-xl ring-1 ring-white/15 transition hover:scale-[1.02] hover:bg-slate-800 active:scale-[0.98]"
+          className="fh-float-shadow pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-[#062e2b]/95 px-5 text-xs font-semibold text-white ring-1 ring-white/20 backdrop-blur-md transition hover:scale-[1.03] hover:bg-[#0b4b45] active:scale-[0.98]"
         >
           {viewMode === "map" ? (
             <>
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 text-amber-300" fill="none" stroke="currentColor" strokeWidth="2.1">
                 <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" strokeLinecap="round" />
               </svg>
               <span>{strings.listView}</span>
             </>
           ) : (
             <>
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 text-amber-300" fill="none" stroke="currentColor" strokeWidth="2.1">
                 <path d="M9 4 3 7v13l6-3 6 3 6-3V4l-6 3-6-3Z" strokeLinejoin="round" />
                 <path d="M9 4v13M15 7v13" />
               </svg>
@@ -2199,7 +2269,7 @@ export function CommunityHubClient({
         {savedResources.length > 0 && (
           <Link
             href={`/guide?lang=${lang}&ids=${savedResources.map((r) => r.id).join(",")}`}
-            className="pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0b5d56] px-4 text-xs font-semibold text-white shadow-lg ring-1 ring-white/20 transition hover:bg-[#084742]"
+            className="fh-float-shadow pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full bg-amber-500 px-4 text-xs font-bold text-slate-950 ring-1 ring-amber-300 transition hover:scale-[1.03] hover:bg-amber-400"
           >
             <span>My Plan ({savedResources.length})</span>
           </Link>
@@ -2212,7 +2282,7 @@ export function CommunityHubClient({
               window.scrollTo({ top: 0, behavior: "smooth" });
               document.getElementById("main-content")?.focus();
             }}
-            className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-800 shadow-lg transition hover:bg-slate-50"
+            className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-300 bg-white/95 text-slate-800 shadow-lg backdrop-blur-xs transition hover:scale-105 hover:bg-white"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2">
               <path d="m18 15-6-6-6 6" strokeLinecap="round" strokeLinejoin="round" />

@@ -14,6 +14,9 @@ interface UniversalSearchBarProps {
   onQueryChange: (q: string) => void;
   onSelectHit: (hit: UniversalSearchHit) => void;
   inputRef?: React.RefObject<HTMLInputElement | null>;
+  darkSurface?: boolean;
+  onNearMeTap?: () => void;
+  locatingUser?: boolean;
 }
 
 export function UniversalSearchBar({
@@ -24,6 +27,9 @@ export function UniversalSearchBar({
   onQueryChange,
   onSelectHit,
   inputRef,
+  darkSurface = false,
+  onNearMeTap,
+  locatingUser = false,
 }: UniversalSearchBarProps) {
   const internalRef = useRef<HTMLInputElement | null>(null);
   const resolvedInputRef = inputRef ?? internalRef;
@@ -167,10 +173,10 @@ export function UniversalSearchBar({
         <svg
           aria-hidden="true"
           viewBox="0 0 24 24"
-          className="pointer-events-none absolute start-3.5 h-5 w-5 text-slate-500"
+          className="pointer-events-none absolute start-4 h-5 w-5 text-[#0b5d56]"
           fill="none"
           stroke="currentColor"
-          strokeWidth="2"
+          strokeWidth="2.1"
         >
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" />
@@ -200,38 +206,62 @@ export function UniversalSearchBar({
             setActiveIndex(-1);
           }}
           placeholder={strings.universalSearchPlaceholder}
-          className={`min-h-14 w-full rounded-2xl border border-teal-950/15 bg-white py-3 ps-11 text-base text-slate-950 shadow-md transition placeholder:text-slate-400 focus:border-[#0b5d56] focus:ring-2 focus:ring-[#0b5d56]/20 sm:text-sm ${
-            hasQuery ? "pe-12" : "pe-4 sm:pe-12"
-          }`}
+          className={`min-h-14 w-full rounded-2xl bg-white py-3.5 ps-12 text-base text-slate-950 transition placeholder:text-slate-400 focus:outline-none sm:text-[15px] ${
+            darkSurface
+              ? "border border-white/25 shadow-2xl ring-4 ring-white/10 focus:ring-amber-200/40"
+              : "border border-teal-950/15 shadow-md focus:border-[#0b5d56] focus:ring-2 focus:ring-[#0b5d56]/20"
+          } ${onNearMeTap ? "pe-28 sm:pe-32" : hasQuery ? "pe-12" : "pe-4 sm:pe-12"}`}
         />
 
-        {hasQuery ? (
-          <button
-            type="button"
-            onClick={() => {
-              onQueryChange("");
-              setRemoteHits([]);
-              setActiveIndex(-1);
-              resolvedInputRef.current?.focus();
-            }}
-            aria-label={strings.universalSearchClear}
-            className="absolute end-1.5 inline-flex h-9 w-9 items-center justify-center rounded-lg text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-          >
-            ✕
-          </button>
-        ) : (
-          <kbd
-            aria-hidden="true"
-            className="pointer-events-none absolute end-3 hidden rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-xs text-slate-500 sm:inline-block"
-          >
-            /
-          </kbd>
-        )}
+        <div className="absolute end-2 flex items-center gap-1.5">
+          {hasQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                onQueryChange("");
+                setRemoteHits([]);
+                setActiveIndex(-1);
+                resolvedInputRef.current?.focus();
+              }}
+              aria-label={strings.universalSearchClear}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            >
+              ✕
+            </button>
+          )}
+          {onNearMeTap ? (
+            <button
+              type="button"
+              disabled={locatingUser}
+              onClick={onNearMeTap}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-teal-50 px-3 text-xs font-semibold text-[#0b5d56] transition hover:bg-teal-100 disabled:opacity-60"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M12 2v3m0 14v3M2 12h3m14 0h3" strokeLinecap="round" />
+              </svg>
+              <span>{locatingUser ? "..." : strings.nearMeAction}</span>
+            </button>
+          ) : !hasQuery ? (
+            <kbd
+              aria-hidden="true"
+              className="pointer-events-none hidden rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-xs text-slate-500 sm:inline-block"
+            >
+              /
+            </kbd>
+          ) : null}
+        </div>
       </div>
 
       {/* Compact quick-search suggestions */}
-      <div className="no-scrollbar mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5">
-        <span className="shrink-0 text-xs text-slate-500">
+      <div className="no-scrollbar mt-3 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <span
+          className={
+            darkSurface
+              ? "shrink-0 text-xs font-medium text-teal-100/80"
+              : "shrink-0 text-xs text-slate-500"
+          }
+        >
           {strings.quickSearchesLabel}
         </span>
         {strings.quickSearches.map((chip) => (
@@ -243,7 +273,11 @@ export function UniversalSearchBar({
               setPanelOpen(true);
               setActiveIndex(-1);
             }}
-            className="inline-flex min-h-9 shrink-0 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 sm:min-h-7"
+            className={
+              darkSurface
+                ? "inline-flex min-h-8 shrink-0 items-center rounded-full border border-white/20 bg-white/10 px-3 text-xs font-medium text-white backdrop-blur-xs transition hover:bg-white/20"
+                : "inline-flex min-h-9 shrink-0 items-center rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 sm:min-h-7"
+            }
           >
             {chip}
           </button>

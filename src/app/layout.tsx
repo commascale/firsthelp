@@ -1,5 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Noto_Sans_Arabic, Noto_Sans_Bengali } from "next/font/google";
+import {
+  Geist,
+  Plus_Jakarta_Sans,
+  Noto_Sans_Arabic,
+  Noto_Sans_Bengali,
+} from "next/font/google";
 import { APP_CONFIG } from "@/lib/config";
 import { OfflineStatus } from "@/components/OfflineStatus";
 import "./globals.css";
@@ -7,6 +12,13 @@ import "./globals.css";
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+  display: "swap",
+});
+
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: "--font-display",
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
   display: "swap",
 });
 
@@ -25,7 +37,7 @@ const notoBengali = Noto_Sans_Bengali({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#0b5d56",
+  themeColor: "#063b36",
   width: "device-width",
   initialScale: 1,
 };
@@ -52,9 +64,9 @@ export default function RootLayout({
     <html
       lang="en"
       dir="ltr"
-      className={`${geistSans.variable} ${notoArabic.variable} ${notoBengali.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${plusJakarta.variable} ${notoArabic.variable} ${notoBengali.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#f8f7f3] text-slate-900">
+      <body className="min-h-full flex flex-col bg-[#f4f6f5] text-slate-900">
         <OfflineStatus />
         {children}
       </body>

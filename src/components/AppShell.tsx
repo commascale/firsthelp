@@ -4,11 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { APP_CONFIG, LANGUAGES, type LangCode } from "@/lib/config";
 import { UI_STRINGS } from "@/lib/i18n";
-import { clearCachedBundle } from "@/lib/hubData";
-import { clearAreaPreference } from "@/lib/areaPreference";
-import { clearHelpPlanIds } from "@/lib/helpPlan";
-import { clearOfflinePack } from "@/lib/offlinePack";
-import { stopSpeaking } from "@/lib/speech";
 
 interface AppShellProps {
   lang?: LangCode;
@@ -31,26 +26,6 @@ export function AppShell({
   const strings = UI_STRINGS[lang];
   const dir = LANGUAGES.find((l) => l.code === lang)?.dir ?? "ltr";
 
-  function handleQuickExit() {
-    stopSpeaking();
-    clearCachedBundle();
-    clearAreaPreference();
-    clearHelpPlanIds();
-    clearOfflinePack();
-    try {
-      window.sessionStorage.clear();
-      if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.controller?.postMessage({ type: "QUICK_EXIT_PURGE" });
-      }
-      if ("caches" in window) {
-        caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
-      }
-    } catch {
-      // Ignore storage errors
-    }
-    window.location.replace("https://www.weather.gov/");
-  }
-
   const navItems = [
     { href: "/", label: strings.navHub },
     { href: "/volunteer", label: strings.navVolunteer },
@@ -60,7 +35,7 @@ export function AppShell({
   ];
 
   return (
-    <div dir={dir} className="flex min-h-screen flex-col overflow-x-clip bg-[#f8f7f3] text-slate-900">
+    <div dir={dir} className="flex min-h-screen flex-col overflow-x-clip bg-[#f4f6f5] text-slate-900">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:rounded-lg focus:bg-[#0b5d56] focus:px-4 focus:py-2 text-sm font-medium text-white"
@@ -70,65 +45,112 @@ export function AppShell({
 
       {topBanner}
 
-      <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+      <header className="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/92 backdrop-blur-md">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="flex h-14 items-center justify-between gap-3">
+          <div className="flex h-15 items-center justify-between gap-3">
             <Link
               href="/"
-              className="flex min-h-11 items-center gap-2.5 text-start"
+              className="group flex min-h-11 items-center gap-2.5 text-start"
             >
               <span
                 aria-hidden="true"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0b5d56] text-xs font-bold tracking-tight text-white"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#063b36] to-[#0e7a6d] text-white shadow-sm ring-1 ring-teal-900/10 transition group-hover:scale-[1.03]"
               >
-                FH
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 21s-7-4.4-8.5-9.2A5.2 5.2 0 0 1 12 6.6a5.2 5.2 0 0 1 8.5 5.2C19 16.6 12 21 12 21Z" />
+                  <path d="M12 9.5v5M9.5 12h5" />
+                </svg>
               </span>
               <span className="min-w-0">
-                <span className="block text-sm font-semibold tracking-tight text-slate-950 sm:text-base">
+                <span className="block font-[var(--font-display)] text-base font-extrabold tracking-tight text-slate-950">
                   {APP_CONFIG.name}
                 </span>
-                <span className="hidden text-xs text-slate-500 sm:block">
+                <span className="hidden text-[11px] font-medium text-slate-500 sm:block">
                   {APP_CONFIG.regionLabel}
                 </span>
               </span>
             </Link>
 
-            <div className="flex items-center gap-2">
-              <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
-                {navItems.map((item) => {
-                  const active = pathname === item.href;
+            <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+              {navItems.map((item) => {
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={
+                      active
+                        ? "inline-flex h-9 items-center rounded-full bg-teal-50 px-3.5 text-sm font-semibold text-[#0b5d56]"
+                        : "inline-flex h-9 items-center rounded-full px-3.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950"
+                    }
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {/* Compact inline language switcher on desktop — recovers a full header row */}
+            {onLangChange && (
+              <div
+                role="group"
+                aria-label="Language selector"
+                className="hidden items-center gap-0.5 rounded-full border border-slate-200/90 bg-slate-100/80 p-0.5 md:flex"
+              >
+                {LANGUAGES.map((option) => {
+                  const active = option.code === lang;
                   return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      aria-current={active ? "page" : undefined}
+                    <button
+                      key={option.code}
+                      type="button"
+                      lang={option.code}
+                      aria-pressed={active}
+                      onClick={() => onLangChange(option.code)}
                       className={
                         active
-                          ? "inline-flex h-9 items-center rounded-lg bg-teal-50 px-3 text-sm font-medium text-[#0b5d56]"
-                          : "inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-950"
+                          ? "inline-flex h-8 shrink-0 items-center rounded-full bg-[#063b36] px-2.5 text-xs font-semibold text-white shadow-xs transition"
+                          : "inline-flex h-8 shrink-0 items-center rounded-full px-2.5 text-xs font-medium text-slate-600 transition hover:bg-white/80 hover:text-slate-950"
                       }
                     >
-                      {item.label}
-                    </Link>
+                      {option.nativeName}
+                    </button>
                   );
                 })}
-              </nav>
-
-              <button
-                type="button"
-                onClick={handleQuickExit}
-                className="inline-flex min-h-10 items-center rounded-lg border border-rose-200 bg-rose-50/70 px-3 text-xs font-medium text-rose-800 transition hover:bg-rose-100 sm:min-h-9"
-              >
-                {strings.quickExit}
-              </button>
-            </div>
+              </div>
+            )}
           </div>
 
+          {/* Tablet nav row (md only when lg nav hidden) */}
+          <nav
+            aria-label="Primary tablet"
+            className="hidden items-center gap-1 border-t border-slate-100 py-1.5 md:flex lg:hidden"
+          >
+            {navItems.map((item) => {
+              const active = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={
+                    active
+                      ? "inline-flex h-8 items-center rounded-full bg-teal-50 px-3 text-xs font-semibold text-[#0b5d56]"
+                      : "inline-flex h-8 items-center rounded-full px-3 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                  }
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Mobile 1-tap language strip */}
           {onLangChange && (
             <div
               role="group"
-              aria-label="Language selector"
-              className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-slate-100 py-1.5"
+              aria-label="Mobile language selector"
+              className="no-scrollbar flex items-center gap-1 overflow-x-auto border-t border-slate-100 py-1.5 md:hidden"
             >
               {LANGUAGES.map((option) => {
                 const active = option.code === lang;
@@ -141,8 +163,8 @@ export function AppShell({
                     onClick={() => onLangChange(option.code)}
                     className={
                       active
-                        ? "inline-flex min-h-9 shrink-0 items-center rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white sm:min-h-8"
-                        : "inline-flex min-h-9 shrink-0 items-center rounded-lg px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-950 sm:min-h-8"
+                        ? "inline-flex min-h-8 shrink-0 items-center rounded-full bg-[#063b36] px-3 text-xs font-semibold text-white"
+                        : "inline-flex min-h-8 shrink-0 items-center rounded-full bg-slate-100/80 px-3 text-xs font-medium text-slate-700"
                     }
                   >
                     {option.nativeName}
@@ -159,27 +181,27 @@ export function AppShell({
         tabIndex={-1}
         className={
           fullBleedMain
-            ? "w-full flex-1 pb-28 md:pb-20"
+            ? "w-full flex-1 pb-28 md:pb-24"
             : "mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-5 sm:px-6 md:pb-12 md:pt-6"
         }
       >
         {children}
       </main>
 
-      <footer className="no-print hidden border-t border-slate-200 bg-white py-5 md:block">
+      <footer className="no-print hidden border-t border-slate-200/80 bg-white py-6 md:block">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>{strings.footerNote}</p>
           <div className="flex items-center gap-4">
-            <Link href="/volunteer" className="text-slate-700 hover:text-[#0b5d56] hover:underline">
+            <Link href="/volunteer" className="font-medium text-slate-700 hover:text-[#0b5d56] hover:underline">
               {strings.navVolunteer}
             </Link>
-            <Link href="/sources" className="text-slate-700 hover:text-[#0b5d56] hover:underline">
+            <Link href="/sources" className="font-medium text-slate-700 hover:text-[#0b5d56] hover:underline">
               {strings.navSources}
             </Link>
-            <Link href={`/guide?lang=${lang}`} className="text-slate-700 hover:text-[#0b5d56] hover:underline">
+            <Link href={`/guide?lang=${lang}`} className="font-medium text-slate-700 hover:text-[#0b5d56] hover:underline">
               {strings.printChecklist}
             </Link>
-            <Link href="/submit" className="text-slate-700 hover:text-[#0b5d56] hover:underline">
+            <Link href="/submit" className="font-medium text-slate-700 hover:text-[#0b5d56] hover:underline">
               {strings.navSubmit}
             </Link>
           </div>
@@ -189,7 +211,7 @@ export function AppShell({
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile"
-        className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-sm md:hidden"
+        className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 backdrop-blur-md md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <ul className="grid grid-cols-4" role="list">
@@ -199,7 +221,7 @@ export function AppShell({
               aria-current={pathname === "/" ? "page" : undefined}
               className={
                 pathname === "/"
-                  ? "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-[#0b5d56] text-xs font-medium text-[#0b5d56]"
+                  ? "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-[#0b5d56] text-xs font-semibold text-[#0b5d56]"
                   : "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-transparent text-xs font-medium text-slate-600"
               }
             >
@@ -264,7 +286,7 @@ export function AppShell({
               aria-current={pathname === "/submit" ? "page" : undefined}
               className={
                 pathname === "/submit"
-                  ? "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-[#0b5d56] text-xs font-medium text-[#0b5d56]"
+                  ? "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-[#0b5d56] text-xs font-semibold text-[#0b5d56]"
                   : "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-transparent text-xs font-medium text-slate-600"
               }
             >
@@ -288,7 +310,7 @@ export function AppShell({
               aria-current={pathname === "/volunteer" ? "page" : undefined}
               className={
                 pathname === "/volunteer"
-                  ? "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-[#0b5d56] text-xs font-medium text-[#0b5d56]"
+                  ? "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-[#0b5d56] text-xs font-semibold text-[#0b5d56]"
                   : "flex min-h-14 flex-col items-center justify-center gap-0.5 border-t-2 border-transparent text-xs font-medium text-slate-600"
               }
             >
