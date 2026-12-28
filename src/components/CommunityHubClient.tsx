@@ -1301,7 +1301,7 @@ export function CommunityHubClient({
                 <div className="rounded-xl border border-white/10 bg-black/15 px-3.5 py-2.5">
                   <dt className="text-[11px] font-medium text-teal-100/75">Languages</dt>
                   <dd className="mt-0.5 font-[var(--font-display)] text-xl font-bold text-white">
-                    5 · RTL
+                    10 · RTL
                   </dd>
                 </div>
               </dl>

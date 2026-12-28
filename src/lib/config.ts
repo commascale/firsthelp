@@ -12,7 +12,17 @@ export const APP_CONFIG = {
   counties: ["Wayne", "Oakland", "Macomb"] as const,
 } as const;
 
-export type LangCode = "en" | "ar" | "es" | "bs" | "bn";
+export type LangCode =
+  | "en"
+  | "ar"
+  | "es"
+  | "bs"
+  | "bn"
+  | "zh"
+  | "vi"
+  | "ht"
+  | "ur"
+  | "th";
 
 export interface LangOption {
   code: LangCode;
@@ -23,11 +33,18 @@ export interface LangOption {
 
 export const LANGUAGES: readonly LangOption[] = [
   { code: "en", nativeName: "English", englishName: "English", dir: "ltr" },
-  { code: "ar", nativeName: "العربية", englishName: "Arabic", dir: "rtl" },
   { code: "es", nativeName: "Español", englishName: "Spanish", dir: "ltr" },
-  { code: "bs", nativeName: "Bosanski", englishName: "Bosnian", dir: "ltr" },
+  { code: "ar", nativeName: "العربية", englishName: "Arabic", dir: "rtl" },
+  { code: "zh", nativeName: "中文", englishName: "Chinese", dir: "ltr" },
+  { code: "vi", nativeName: "Tiếng Việt", englishName: "Vietnamese", dir: "ltr" },
+  { code: "th", nativeName: "ไทย", englishName: "Thai", dir: "ltr" },
+  { code: "ht", nativeName: "Kreyòl", englishName: "Haitian Creole", dir: "ltr" },
+  { code: "ur", nativeName: "اردو", englishName: "Urdu", dir: "rtl" },
   { code: "bn", nativeName: "বাংলা", englishName: "Bengali", dir: "ltr" },
+  { code: "bs", nativeName: "Bosanski", englishName: "Bosnian", dir: "ltr" },
 ] as const;
+
+export const VALID_LANG_CODES: readonly LangCode[] = LANGUAGES.map((l) => l.code);
 
 export type CategoryCode =
   | "newcomer"
@@ -66,6 +83,19 @@ export const CRISIS_KEYWORDS = [
   "sklonište",
   "ওভারডোজ",
   "আশ্রয়",
+  "过量",
+  "自杀",
+  "庇护所",
+  "quá liều",
+  "tự tử",
+  "nơi trú ẩn",
+  "abri",
+  "ijans",
+  "خودکشی",
+  "پناہ گاہ",
+  "ฆ่าตัวตาย",
+  "ที่พักพิง",
+  "ฉุกเฉิน",
 ] as const;
 
 export function hasCrisisKeyword(query: string): boolean {

@@ -1,12 +1,12 @@
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { createClientFromEnv } from "@aws-amplifygen3/backend-client-js";
-import type { LangCode } from "@/lib/config";
+import { VALID_LANG_CODES, type LangCode } from "@/lib/config";
 import type { DirectoryQueryResult } from "@/lib/backend";
 import { CommunityHubClient } from "@/components/CommunityHubClient";
 import { getCachedHubBundle } from "@/lib/hubServer";
 
-const VALID_LANGS: readonly LangCode[] = ["en", "ar", "es", "bs", "bn"];
+const VALID_LANGS: readonly LangCode[] = VALID_LANG_CODES;
 
 function parseCsv(val?: string): string[] {
   if (!val) return [];

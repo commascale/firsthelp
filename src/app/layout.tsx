@@ -4,6 +4,7 @@ import {
   Plus_Jakarta_Sans,
   Noto_Sans_Arabic,
   Noto_Sans_Bengali,
+  Noto_Sans_Thai,
 } from "next/font/google";
 import { APP_CONFIG } from "@/lib/config";
 import { OfflineStatus } from "@/components/OfflineStatus";
@@ -38,6 +39,14 @@ const notoBengali = Noto_Sans_Bengali({
   preload: false,
 });
 
+const notoThai = Noto_Sans_Thai({
+  variable: "--font-noto-thai",
+  subsets: ["thai"],
+  weight: ["400", "600", "700"],
+  display: "swap",
+  preload: false,
+});
+
 export const viewport: Viewport = {
   themeColor: "#063b36",
   width: "device-width",
@@ -66,7 +75,7 @@ export default function RootLayout({
     <html
       lang="en"
       dir="ltr"
-      className={`${geistSans.variable} ${plusJakarta.variable} ${notoArabic.variable} ${notoBengali.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${plusJakarta.variable} ${notoArabic.variable} ${notoBengali.variable} ${notoThai.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#f4f6f5] text-slate-900">
         <OfflineStatus />

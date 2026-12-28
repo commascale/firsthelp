@@ -7,7 +7,7 @@ import {
   evaluateContentReport,
   type ReportReason,
 } from "@/lib/autoModerator";
-import type { CategoryCode } from "@/lib/config";
+import { VALID_LANG_CODES, type CategoryCode } from "@/lib/config";
 
 const VALID_REASONS = new Set<ReportReason>([
   "wrong_hours_or_closed",
@@ -17,7 +17,7 @@ const VALID_REASONS = new Set<ReportReason>([
   "harmful_or_inappropriate",
 ]);
 
-const VALID_LANGS = new Set(["en", "ar", "es", "bs", "bn"]);
+const VALID_LANGS = new Set<string>(VALID_LANG_CODES);
 
 function computeReporterHash(request: Request): string {
   const fwd = request.headers.get("x-forwarded-for") ?? "";

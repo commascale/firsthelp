@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { createClientFromEnv } from "@aws-amplifygen3/backend-client-js";
 import type { DirectoryQueryResult, ResourceTranslationRow } from "@/lib/backend";
-import { APP_CONFIG } from "@/lib/config";
+import { APP_CONFIG, VALID_LANG_CODES } from "@/lib/config";
 
-const VALID_LANGS = new Set(["en", "ar", "es", "bs", "bn"]);
+const VALID_LANGS = new Set<string>(VALID_LANG_CODES);
 const VALID_CATS = new Set(["newcomer", "food", "addiction", "housing", "health", "legal"]);
 
 const CORS_HEADERS = {

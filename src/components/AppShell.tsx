@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { APP_CONFIG, LANGUAGES, type LangCode } from "@/lib/config";
@@ -14,6 +15,8 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
+const PINNED_DESKTOP_LANGS: readonly LangCode[] = ["en", "es", "ar", "th"];
+
 export function AppShell({
   lang = "en",
   onLangChange,
@@ -25,6 +28,34 @@ export function AppShell({
   const pathname = usePathname();
   const strings = UI_STRINGS[lang];
   const dir = LANGUAGES.find((l) => l.code === lang)?.dir ?? "ltr";
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const langMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!langMenuOpen) return;
+    function handleOutside(e: PointerEvent) {
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setLangMenuOpen(false);
+    }
+    window.addEventListener("pointerdown", handleOutside);
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      window.removeEventListener("pointerdown", handleOutside);
+      window.removeEventListener("keydown", handleKey);
+    };
+  }, [langMenuOpen]);
+
+  const pinnedDesktopOptions = LANGUAGES.filter((l) =>
+    PINNED_DESKTOP_LANGS.includes(l.code)
+  );
+  const moreDesktopOptions = LANGUAGES.filter(
+    (l) => !PINNED_DESKTOP_LANGS.includes(l.code)
+  );
+  const activeInMore = moreDesktopOptions.find((l) => l.code === lang);
 
   const navItems = [
     { href: "/", label: strings.navHub },
@@ -91,14 +122,15 @@ export function AppShell({
               })}
             </nav>
 
-            {/* Compact inline language switcher on desktop — recovers a full header row */}
+            {/* Compact inline 10-language switcher on desktop (4 instant pills + clean dropdown for 6 more) */}
             {onLangChange && (
               <div
+                ref={langMenuRef}
                 role="group"
                 aria-label="Language selector"
-                className="hidden items-center gap-0.5 rounded-full border border-slate-200/90 bg-slate-100/80 p-0.5 md:flex"
+                className="relative hidden items-center gap-0.5 rounded-full border border-slate-200/90 bg-slate-100/80 p-0.5 md:flex"
               >
-                {LANGUAGES.map((option) => {
+                {pinnedDesktopOptions.map((option) => {
                   const active = option.code === lang;
                   return (
                     <button
@@ -106,7 +138,10 @@ export function AppShell({
                       type="button"
                       lang={option.code}
                       aria-pressed={active}
-                      onClick={() => onLangChange(option.code)}
+                      onClick={() => {
+                        onLangChange(option.code);
+                        setLangMenuOpen(false);
+                      }}
                       className={
                         active
                           ? "inline-flex h-8 shrink-0 items-center rounded-full bg-[#063b36] px-2.5 text-xs font-semibold text-white shadow-xs transition"
@@ -117,6 +152,59 @@ export function AppShell({
                     </button>
                   );
                 })}
+                <button
+                  type="button"
+                  aria-expanded={langMenuOpen}
+                  aria-haspopup="menu"
+                  onClick={() => setLangMenuOpen((prev) => !prev)}
+                  className={
+                    activeInMore
+                      ? "inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#063b36] px-2.5 text-xs font-semibold text-white shadow-xs transition"
+                      : "inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-white/80 hover:text-slate-950"
+                  }
+                >
+                  <span>{activeInMore ? activeInMore.nativeName : `+${moreDesktopOptions.length}`}</span>
+                  <span aria-hidden="true" className="text-[10px] opacity-80">▾</span>
+                </button>
+
+                {langMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="More languages"
+                    className="absolute end-0 top-full z-50 mt-2 w-52 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl ring-1 ring-slate-950/5"
+                  >
+                    <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      All 10 Languages
+                    </p>
+                    {LANGUAGES.map((option) => {
+                      const active = option.code === lang;
+                      return (
+                        <button
+                          key={option.code}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          lang={option.code}
+                          onClick={() => {
+                            onLangChange(option.code);
+                            setLangMenuOpen(false);
+                          }}
+                          className={
+                            active
+                              ? "flex w-full items-center justify-between rounded-xl bg-teal-50 px-2.5 py-2 text-start text-xs font-semibold text-[#0b5d56]"
+                              : "flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-start text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-950"
+                          }
+                        >
+                          <span>{option.nativeName}</span>
+                          <span className="text-[11px] text-slate-400">
+                            {option.englishName}
+                            {option.dir === "rtl" ? " · RTL" : ""}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </div>

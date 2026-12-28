@@ -208,6 +208,11 @@ export function parseSocialCaption(rawText: string): ParsedSocialFlyer {
   if (/\b(spanish|español|bilingual)\b/i.test(text)) langs.add("es");
   if (/\b(bosnian|bosanski)\b/i.test(text)) langs.add("bs");
   if (/\b(bengali|bangla|বাংলা)\b/i.test(text) || /[\u0980-\u09FF]/.test(text)) langs.add("bn");
+  if (/\b(chinese|mandarin|cantonese|中文)\b/i.test(text) || /[\u4E00-\u9FFF]/.test(text)) langs.add("zh");
+  if (/\b(vietnamese|tiếng việt)\b/i.test(text)) langs.add("vi");
+  if (/\b(haitian|creole|kreyòl|kreyol)\b/i.test(text)) langs.add("ht");
+  if (/\b(urdu|اردو)\b/i.test(text)) langs.add("ur");
+  if (/\b(thai|ภาษาไทย|ไทย)\b/i.test(text) || /[\u0E00-\u0E7F]/.test(text)) langs.add("th");
   const languagesSpoken = Array.from(langs);
   if (languagesSpoken.length > 1) {
     extractedFields.push(`Languages: ${languagesSpoken.join(", ").toUpperCase()}`);

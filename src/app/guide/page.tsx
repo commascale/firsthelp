@@ -1,9 +1,9 @@
 import { Suspense } from "react";
-import type { LangCode } from "@/lib/config";
+import { VALID_LANG_CODES, type LangCode } from "@/lib/config";
 import { getCachedHubBundle } from "@/lib/hubServer";
 import { PrintableGuideClient } from "@/components/PrintableGuideClient";
 
-const VALID_LANGS: readonly LangCode[] = ["en", "ar", "es", "bs", "bn"];
+const VALID_LANGS: readonly LangCode[] = VALID_LANG_CODES;
 
 async function GuideLoader({
   searchParams,

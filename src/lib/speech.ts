@@ -6,6 +6,11 @@ const SPEECH_LOCALE: Record<LangCode, string> = {
   es: "es-US",
   bs: "bs-BA",
   bn: "bn-BD",
+  zh: "zh-CN",
+  vi: "vi-VN",
+  ht: "fr-HT",
+  ur: "ur-PK",
+  th: "th-TH",
 };
 
 export function isSpeechSupported(): boolean {
