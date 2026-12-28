@@ -15,6 +15,7 @@ interface AppShellProps {
   onLangChange?: (next: LangCode) => void;
   onMobileSearchTap?: () => void;
   topBanner?: React.ReactNode;
+  fullBleedMain?: boolean;
   children: React.ReactNode;
 }
 
@@ -23,6 +24,7 @@ export function AppShell({
   onLangChange,
   onMobileSearchTap,
   topBanner,
+  fullBleedMain = false,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
@@ -155,7 +157,11 @@ export function AppShell({
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-5 sm:px-6 md:pb-12 md:pt-6"
+        className={
+          fullBleedMain
+            ? "w-full flex-1 pb-28 md:pb-20"
+            : "mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-5 sm:px-6 md:pb-12 md:pt-6"
+        }
       >
         {children}
       </main>

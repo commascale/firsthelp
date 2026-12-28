@@ -200,7 +200,7 @@ export function UniversalSearchBar({
             setActiveIndex(-1);
           }}
           placeholder={strings.universalSearchPlaceholder}
-          className={`min-h-12 w-full rounded-xl border border-slate-300 bg-white py-2.5 ps-11 text-base text-slate-950 shadow-2xs transition placeholder:text-slate-400 focus:border-[#0b5d56] sm:text-sm ${
+          className={`min-h-14 w-full rounded-2xl border border-teal-950/15 bg-white py-3 ps-11 text-base text-slate-950 shadow-md transition placeholder:text-slate-400 focus:border-[#0b5d56] focus:ring-2 focus:ring-[#0b5d56]/20 sm:text-sm ${
             hasQuery ? "pe-12" : "pe-4 sm:pe-12"
           }`}
         />

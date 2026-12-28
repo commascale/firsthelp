@@ -44,6 +44,7 @@ import { readOfflinePack, writeOfflinePack, type OfflineCountyPack } from "@/lib
 import { speakResourceText, stopSpeaking } from "@/lib/speech";
 import { mapsDirectionUrl, safeExternalUrl, safeTelHref } from "@/lib/urlSafety";
 import { AppShell } from "./AppShell";
+import { CATEGORY_THEME, CategoryIcon } from "./CategoryVisuals";
 import { CommunityCalendarView } from "./CommunityCalendarView";
 import { CrisisBanner } from "./CrisisBanner";
 import { LocationFilterPopover } from "./LocationFilterPopover";
@@ -96,7 +97,9 @@ export function CommunityHubClient({
 }: CommunityHubClientProps) {
   const searchParams = useSearchParams();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const scrollSentinelRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<number[]>([]);
+  const [showBackToTop, setShowBackToTop] = useState(false);
 
   const [lang, setLang] = useState<LangCode>(() => {
     const v = searchParams.get("lang");
@@ -249,6 +252,20 @@ export function CommunityHubClient({
       document.documentElement.dir = "ltr";
     };
   }, [currentLangMeta]);
+
+  useEffect(() => {
+    const sentinel = scrollSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === "undefined") return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) setShowBackToTop(!entry.isIntersecting);
+      },
+      { threshold: 0 }
+    );
+    obs.observe(sentinel);
+    return () => obs.disconnect();
+  }, []);
 
   useEffect(() => {
     const timers = timersRef.current;
@@ -477,6 +494,17 @@ export function CommunityHubClient({
   }, [activeRemoteResult, bundle]);
 
   const starterPaths = useMemo(() => bundle?.starter_paths ?? [], [bundle]);
+  const spotlightEvents = useMemo(() => {
+    const source = bundle?.resources ?? [];
+    return source
+      .filter((r) => r.is_event)
+      .sort((a, b) => {
+        const aT = a.event_starts_at ? new Date(a.event_starts_at).getTime() : Number.MAX_SAFE_INTEGER;
+        const bT = b.event_starts_at ? new Date(b.event_starts_at).getTime() : Number.MAX_SAFE_INTEGER;
+        return aT - bT;
+      })
+      .slice(0, 3);
+  }, [bundle]);
 
   const translations = useMemo(() => {
     const map: Record<number, ResourceTranslationRow> = {};
@@ -1105,130 +1133,225 @@ export function CommunityHubClient({
       onLangChange={setLang}
       onMobileSearchTap={handleMobileSearchTap}
       topBanner={<CrisisBanner elevated={isCrisisElevated} strings={strings} />}
+      fullBleedMain
     >
       <div aria-live="polite" className="sr-only">
         {liveStatus}
       </div>
+      <div ref={scrollSentinelRef} aria-hidden="true" className="h-px w-full" />
 
-      {/* Focused Search Header */}
-      <section className="pb-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="max-w-2xl">
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
-              {strings.heroTitle}
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">{strings.heroSubtitle}</p>
+      {/* BAND 1: Calm Architectural Hero & Elevated Search Stage */}
+      <section className="border-b border-teal-900/10 bg-[#e9f2ef]">
+        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="max-w-2xl">
+              <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#0b5d56]">
+                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-600" />
+                <span>
+                  {(bundle?.stats?.total_resources ?? 3587).toLocaleString()} verified services ·{" "}
+                  100% of U.S. counties · Free &amp; anonymous
+                </span>
+              </p>
+              <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-950 sm:text-4xl">
+                {strings.heroTitle}
+              </h1>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-700 sm:text-base">
+                {strings.heroSubtitle}
+              </p>
+            </div>
+            <div className="no-print hidden shrink-0 items-center gap-2 sm:flex">
+              <Link
+                href={guideHref}
+                className="inline-flex min-h-9 items-center rounded-lg border border-teal-900/15 bg-white/90 px-3.5 text-xs font-medium text-slate-800 shadow-2xs transition hover:bg-white"
+              >
+                {strings.printChecklist} &amp; QR
+              </Link>
+              <Link
+                href={`/guide?lang=${lang}&mode=tearoff`}
+                className="inline-flex min-h-9 items-center rounded-lg border border-teal-900/15 bg-white/90 px-3.5 text-xs font-medium text-slate-800 shadow-2xs transition hover:bg-white"
+              >
+                Tear-Off Flyer
+              </Link>
+            </div>
           </div>
-          <Link
-            href={guideHref}
-            className="no-print hidden min-h-9 shrink-0 items-center rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-medium text-slate-800 transition hover:bg-slate-50 sm:inline-flex"
-          >
-            {strings.printChecklist} &amp; QR
-          </Link>
-        </div>
 
-        <div className="no-print mt-4">
-          <UniversalSearchBar
-            lang={lang}
-            strings={strings}
-            query={searchQuery}
-            searchIndex={searchIndex}
-            onQueryChange={(q) => {
-              setSearchQuery(q);
-              setHighlightedResourceId(null);
-            }}
-            onSelectHit={handleSelectUniversalHit}
-            inputRef={searchInputRef}
-          />
+          <div className="no-print mt-5">
+            <UniversalSearchBar
+              lang={lang}
+              strings={strings}
+              query={searchQuery}
+              searchIndex={searchIndex}
+              onQueryChange={(q) => {
+                setSearchQuery(q);
+                setHighlightedResourceId(null);
+              }}
+              onSelectHit={handleSelectUniversalHit}
+              inputRef={searchInputRef}
+            />
+          </div>
         </div>
       </section>
 
-      {/* Compact Situation Strip */}
-      <section className="border-t border-slate-200/80 pt-4" aria-labelledby="starter-paths-heading">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2
-            id="starter-paths-heading"
-            className="text-sm font-semibold text-slate-900"
-          >
-            {strings.starterPathsTitle}
-          </h2>
-          {activeStarterPath && (
-            <button
-              type="button"
-              onClick={() => {
-                setActivePathSlug(null);
-                setSelectedCategory("all");
-              }}
-              className="text-xs font-medium text-[#0b5d56] hover:underline"
+      {/* BAND 2: Crisp White Situation Spotlight Launcher */}
+      <section className="border-b border-slate-200 bg-white" aria-labelledby="starter-paths-heading">
+        <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-6">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2
+              id="starter-paths-heading"
+              className="text-xs font-bold uppercase tracking-wider text-slate-500"
             >
-              {strings.clearFilters}
-            </button>
+              {strings.starterPathsTitle}
+            </h2>
+            {activeStarterPath && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActivePathSlug(null);
+                  setSelectedCategory("all");
+                }}
+                className="text-xs font-semibold text-[#0b5d56] hover:underline"
+              >
+                {strings.clearFilters}
+              </button>
+            )}
+          </div>
+
+          <div className="no-scrollbar -mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
+            {starterPaths.map((path) => {
+              const ptr = pathTranslations[path.id];
+              const isSelected = activePathSlug === path.slug;
+              const theme = CATEGORY_THEME[path.category] ?? CATEGORY_THEME.newcomer;
+              return (
+                <button
+                  key={path.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    const nextSlug = isSelected ? null : path.slug;
+                    setActivePathSlug(nextSlug);
+                    setSelectedCategory(nextSlug ? path.category : "all");
+                  }}
+                  className={
+                    isSelected
+                      ? `group flex w-[76vw] max-w-xs shrink-0 snap-start flex-col justify-between rounded-xl border border-t-[3px] ${theme.activeBorder} ${theme.topBorder} ${theme.activeBg} p-4 text-start shadow-sm transition lg:w-auto lg:max-w-none`
+                      : `group flex w-[76vw] max-w-xs shrink-0 snap-start flex-col justify-between rounded-xl border border-slate-200 border-t-[3px] ${theme.topBorder} bg-white p-4 text-start shadow-2xs transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md lg:w-auto lg:max-w-none`
+                  }
+                >
+                  <div>
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${theme.medallionBg} ${theme.medallionText}`}
+                      >
+                        <CategoryIcon category={path.category} className="h-4 w-4" />
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={`text-xs font-semibold transition ${
+                          isSelected
+                            ? theme.badgeText
+                            : "text-slate-400 group-hover:translate-x-0.5 group-hover:text-slate-700"
+                        }`}
+                      >
+                        {isSelected ? "▾" : "→"}
+                      </span>
+                    </div>
+                    <span className="mt-3 block text-sm font-semibold text-slate-950">
+                      {ptr?.title ?? path.slug}
+                    </span>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600 line-clamp-2">
+                      {ptr?.subtitle ?? ""}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {activeStarterPath?.tr?.steps_json && activeStarterPath.tr.steps_json.length > 0 && (
+            <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50/40 p-4">
+              <p className="text-sm font-semibold text-slate-950">
+                {activeStarterPath.tr.title}
+              </p>
+              <ol className="mt-2 grid gap-2.5 text-xs leading-relaxed text-slate-700 sm:grid-cols-3">
+                {activeStarterPath.tr.steps_json.map((step, i) => (
+                  <li key={i} className="flex gap-2">
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0b5d56] text-[11px] font-bold text-white">
+                      {i + 1}
+                    </span>
+                    <span>{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
           )}
         </div>
-
-        <div className="no-scrollbar -mx-4 mt-2.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
-          {starterPaths.map((path) => {
-            const ptr = pathTranslations[path.id];
-            const isSelected = activePathSlug === path.slug;
-            return (
-              <button
-                key={path.id}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => {
-                  const nextSlug = isSelected ? null : path.slug;
-                  setActivePathSlug(nextSlug);
-                  setSelectedCategory(nextSlug ? path.category : "all");
-                }}
-                className={
-                  isSelected
-                    ? "flex w-[76vw] max-w-xs shrink-0 snap-start flex-col justify-between rounded-xl border border-[#0b5d56] bg-teal-50/70 p-3.5 text-start transition lg:w-auto lg:max-w-none"
-                    : "flex w-[76vw] max-w-xs shrink-0 snap-start flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 text-start transition hover:border-slate-300 hover:bg-slate-50/60 lg:w-auto lg:max-w-none"
-                }
-              >
-                <div className="flex w-full items-start justify-between gap-2">
-                  <span className="text-sm font-semibold text-slate-950">
-                    {ptr?.title ?? path.slug}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className={`mt-0.5 text-xs ${
-                      isSelected ? "text-[#0b5d56]" : "text-slate-400"
-                    }`}
-                  >
-                    {isSelected ? "▾" : "→"}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600 line-clamp-2">
-                  {ptr?.subtitle ?? ""}
-                </p>
-              </button>
-            );
-          })}
-        </div>
-
-        {activeStarterPath?.tr?.steps_json && activeStarterPath.tr.steps_json.length > 0 && (
-          <div className="mt-3 rounded-xl border border-teal-200 bg-white p-4">
-            <p className="text-sm font-semibold text-slate-950">
-              {activeStarterPath.tr.title}
-            </p>
-            <ol className="mt-2 grid gap-2 text-xs leading-relaxed text-slate-700 sm:grid-cols-3">
-              {activeStarterPath.tr.steps_json.map((step, i) => (
-                <li key={i} className="flex gap-2">
-                  <span className="font-semibold text-[#0b5d56]">{i + 1}.</span>
-                  <span>{step}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
       </section>
 
+      {/* BAND 3: Highlighted "Pop-Ups Happening This Week" Feature Strip */}
+      {spotlightEvents.length > 0 && viewMode === "list" && !searchQuery.trim() && (
+        <section
+          aria-labelledby="spotlight-popups-heading"
+          className="no-print border-b border-amber-200/80 bg-[#fdf8ee]"
+        >
+          <div className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-2 w-2 rounded-full bg-amber-600" aria-hidden="true" />
+                <h2
+                  id="spotlight-popups-heading"
+                  className="text-xs font-bold uppercase tracking-wider text-amber-950"
+                >
+                  {strings.filterEvents} ({bundle?.stats?.active_events_count ?? spotlightEvents.length} nationwide)
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewMode("calendar")}
+                className="text-xs font-semibold text-amber-900 hover:underline"
+              >
+                Open full {strings.calendarView} →
+              </button>
+            </div>
+
+            <div className="no-scrollbar -mx-4 mt-2.5 flex gap-3 overflow-x-auto px-4 pb-0.5 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0">
+              {spotlightEvents.map((ev) => {
+                const tr = translations[ev.id];
+                return (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    onClick={() => jumpToResourceCard(ev.id)}
+                    className="flex w-[78vw] max-w-sm shrink-0 flex-col justify-between rounded-xl border border-amber-200/90 bg-white px-3.5 py-3 text-start shadow-2xs transition hover:border-amber-400 hover:shadow-sm md:w-auto md:max-w-none"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="rounded-md bg-amber-100 px-2 py-0.5 font-semibold text-amber-950">
+                        {ev.event_starts_at ? formatShortDate(ev.event_starts_at, lang) : strings.popUpBadge}
+                      </span>
+                      <span className="font-medium text-slate-500">
+                        {ev.city}, {ev.state}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 line-clamp-1 text-xs font-semibold text-slate-950">
+                      {tr?.title ?? ev.org_name}
+                    </p>
+                    <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-600">
+                      {ev.hours_summary}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* BAND 4: Elevated Directory Workspace */}
+      <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
       {/* Anonymous Saved Help Plan Bar (appears ONLY when user saves >= 1 resource) */}
       {savedResources.length > 0 && (
         <section
           aria-label="My Help Plan"
-          className="no-print mt-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-2.5"
+          className="no-print mb-5 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-teal-300 bg-teal-50 px-4 py-3 shadow-2xs"
         >
           <p className="text-xs font-medium text-teal-950">
             <strong className="font-semibold tabular-nums">{savedResources.length}</strong>{" "}
@@ -1262,17 +1385,17 @@ export function CommunityHubClient({
         </section>
       )}
 
-      {/* Verified Directory + List | Map | Calendar + Multi-Select Filters */}
-      <section className="mt-6 border-t border-slate-200/80 pt-5" aria-labelledby="directory-heading">
+      {/* Verified Directory + List | Map | Calendar + Cohesive Filter Dock */}
+      <section aria-labelledby="directory-heading">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-baseline gap-2">
+          <div className="flex items-baseline gap-2.5">
             <h2
               id="directory-heading"
-              className="text-lg font-semibold tracking-tight text-slate-950"
+              className="text-xl font-bold tracking-tight text-slate-950"
             >
               {strings.directoryTitle}
             </h2>
-            <span className="text-sm tabular-nums text-slate-500">
+            <span className="rounded-full bg-slate-200/80 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-700">
               {totalMatchingCount.toLocaleString()}
               {queryingRemote ? " …" : ""}
             </span>
@@ -1289,7 +1412,7 @@ export function CommunityHubClient({
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="inline-flex min-h-9 items-center px-2 text-xs font-medium text-[#0b5d56] hover:underline"
+                className="inline-flex min-h-9 items-center px-2 text-xs font-semibold text-[#0b5d56] hover:underline"
               >
                 {strings.clearFilters}
               </button>
@@ -1298,7 +1421,7 @@ export function CommunityHubClient({
             <div
               role="group"
               aria-label="Directory view mode"
-              className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5"
+              className="inline-flex rounded-xl border border-slate-300 bg-white p-0.5 shadow-2xs"
             >
               {(["list", "map", "calendar"] as const).map((mode) => (
                 <button
@@ -1308,8 +1431,8 @@ export function CommunityHubClient({
                   onClick={() => setViewMode(mode)}
                   className={
                     viewMode === mode
-                      ? "min-h-9 rounded-md bg-slate-900 px-3 text-xs font-medium text-white sm:min-h-8"
-                      : "min-h-9 rounded-md px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 sm:min-h-8"
+                      ? "min-h-9 rounded-lg bg-slate-900 px-3.5 text-xs font-semibold text-white sm:min-h-8"
+                      : "min-h-9 rounded-lg px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-100 sm:min-h-8"
                   }
                 >
                   {mode === "list"
@@ -1323,8 +1446,8 @@ export function CommunityHubClient({
           </div>
         </div>
 
-        {/* Clean Unboxed Filter Controls */}
-        <div className="no-print mt-3 space-y-2.5">
+        {/* Cohesive White Filter Dock */}
+        <div className="no-print mt-3.5 space-y-3 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs sm:p-4">
           <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
             <button
               type="button"
@@ -1335,14 +1458,15 @@ export function CommunityHubClient({
               }}
               className={
                 selectedCategory === "all"
-                  ? "inline-flex min-h-10 shrink-0 items-center rounded-lg bg-slate-900 px-3 text-xs font-medium text-white sm:min-h-8"
-                  : "inline-flex min-h-10 shrink-0 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:min-h-8"
+                  ? "inline-flex min-h-10 shrink-0 items-center rounded-lg bg-slate-900 px-3.5 text-xs font-semibold text-white sm:min-h-8"
+                  : "inline-flex min-h-10 shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50 px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-100 sm:min-h-8"
               }
             >
               {strings.allCategories}
             </button>
             {CATEGORY_ORDER.map((cat) => {
               const active = selectedCategory === cat;
+              const theme = CATEGORY_THEME[cat];
               return (
                 <button
                   key={cat}
@@ -1354,11 +1478,15 @@ export function CommunityHubClient({
                   }}
                   className={
                     active
-                      ? "inline-flex min-h-10 shrink-0 items-center rounded-lg bg-[#0b5d56] px-3 text-xs font-medium text-white sm:min-h-8"
-                      : "inline-flex min-h-10 shrink-0 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:min-h-8"
+                      ? "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#0b5d56] px-3 text-xs font-semibold text-white sm:min-h-8"
+                      : "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:min-h-8"
                   }
                 >
-                  {strings.categories[cat]}
+                  <span
+                    aria-hidden="true"
+                    className={`h-2 w-2 rounded-full ${active ? "bg-white" : theme.dot}`}
+                  />
+                  <span>{strings.categories[cat]}</span>
                 </button>
               );
             })}
@@ -1667,30 +1795,53 @@ export function CommunityHubClient({
                 const telHref = safeTelHref(item.phone);
                 const isConfidential = Boolean(item.is_confidential_location);
                 const isOpenRightNow = Boolean(openStatusMap[item.id]?.isOpen);
+                const catTheme = CATEGORY_THEME[item.category] ?? CATEGORY_THEME.newcomer;
 
                 return (
                   <article
                     key={item.id}
                     id={`resource-card-${item.id}`}
                     tabIndex={-1}
-                    className={`flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 transition sm:p-5 ${
+                    className={`flex flex-col justify-between rounded-2xl border bg-white p-4 shadow-xs transition hover:shadow-md sm:p-5 ${
+                      item.is_event
+                        ? "border-amber-300/90 border-t-4 border-t-amber-500"
+                        : "border-slate-200/90"
+                    } ${
                       isHighlighted ? "ring-2 ring-[#0b5d56] ring-offset-2" : ""
                     }`}
                   >
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                          <span className="font-medium text-slate-500">
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold ${catTheme.badgeBg} ${catTheme.badgeText}`}
+                          >
+                            <CategoryIcon category={item.category} className="h-3.5 w-3.5" />
+                            <span>{strings.categories[item.category]}</span>
+                          </span>
+                          <span className="font-medium text-slate-600">
                             {item.city}, {item.state}
                           </span>
                           {typeof item.distance_miles === "number" && (
-                            <span className="font-semibold text-[#0b5d56]">
+                            <span className="rounded-md bg-teal-50 px-1.5 py-0.5 font-semibold text-[#0b5d56]">
                               {item.distance_miles.toFixed(1)} {strings.milesAway}
                             </span>
                           )}
                           {isOpenRightNow && (
-                            <span className="font-medium text-emerald-700">
-                              {strings.openNowLabel}
+                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-800">
+                              <span
+                                aria-hidden="true"
+                                className="h-1.5 w-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse"
+                              />
+                              <span>{strings.openNowLabel}</span>
+                            </span>
+                          )}
+                          {item.hud_need_tier === "high_priority" && (
+                            <span
+                              title={item.hud_need_note ?? "HUD High-Need Priority Area"}
+                              className="font-medium text-[#0b5d56]"
+                            >
+                              · HUD High-Need
                             </span>
                           )}
                           {item.irs_ein && (
@@ -1698,34 +1849,26 @@ export function CommunityHubClient({
                               title={`IRS 501(c)(3) Verified · EIN ${item.irs_ein}`}
                               className="text-slate-500"
                             >
-                              501(c)(3)
+                              · 501(c)(3)
                             </span>
                           )}
                           {item.is_faith_based && (
-                            <span className="text-slate-500">Faith-based · Open to all</span>
-                          )}
-                          {item.hud_need_tier === "high_priority" && (
-                            <span
-                              title={item.hud_need_note ?? "HUD High-Need Priority Area"}
-                              className="font-medium text-[#0b5d56]"
-                            >
-                              HUD High-Need
-                            </span>
+                            <span className="text-slate-500">· Open to all</span>
                           )}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5">
                           {item.is_event && (
-                            <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                            <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-950">
                               {strings.popUpBadge}
                             </span>
                           )}
                           {item.no_id_required && (
-                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
                               {strings.noIdBadge}
                             </span>
                           )}
                           {item.walk_in && (
-                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
                               {strings.walkInBadge}
                             </span>
                           )}
@@ -1850,7 +1993,7 @@ export function CommunityHubClient({
                         {telHref ? (
                           <a
                             href={telHref}
-                            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-[#0b5d56]/30 bg-teal-50/80 px-3 text-xs font-semibold text-[#0b5d56] transition hover:bg-teal-100"
+                            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-[#0b5d56] px-3 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#084742]"
                           >
                             <span>{strings.callAction}:</span>
                             <bdi dir="ltr">{item.phone}</bdi>
@@ -1860,7 +2003,7 @@ export function CommunityHubClient({
                             href={safeSrcUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[#0b5d56]/30 bg-teal-50/80 px-3 text-xs font-semibold text-[#0b5d56] transition hover:bg-teal-100"
+                            className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#0b5d56] px-3 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#084742]"
                           >
                             {strings.officialSource}
                           </a>
@@ -1985,7 +2128,7 @@ export function CommunityHubClient({
             </div>
 
             {visibleResources.length < totalMatchingCount && (
-              <div className="no-print mt-5 text-center">
+              <div className="no-print mt-6 text-center">
                 <button
                   type="button"
                   disabled={queryingRemote}
@@ -1996,7 +2139,7 @@ export function CommunityHubClient({
                       setRemoteLimit((prev) => Math.min(prev + 48, 200));
                     }
                   }}
-                  className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-medium text-slate-900 transition hover:bg-slate-50 disabled:opacity-60"
+                  className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-900 shadow-2xs transition hover:bg-slate-50 disabled:opacity-60"
                 >
                   {queryingRemote
                     ? "Loading more..."
@@ -2007,6 +2150,67 @@ export function CommunityHubClient({
           </>
         )}
       </section>
+      </div>
+
+      {/* Floating Bottom-Center Map / List Pill (Airbnb-style thumb utility) */}
+      <div className="no-print pointer-events-none fixed inset-x-0 bottom-[4.5rem] z-30 flex items-center justify-center px-4 md:bottom-6">
+        <button
+          type="button"
+          onClick={() => {
+            setViewMode(viewMode === "map" ? "list" : "map");
+            document
+              .getElementById("directory-heading")
+              ?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }}
+          className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-slate-950 px-5 text-xs font-semibold text-white shadow-xl ring-1 ring-white/15 transition hover:scale-[1.02] hover:bg-slate-800 active:scale-[0.98]"
+        >
+          {viewMode === "map" ? (
+            <>
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" strokeLinecap="round" />
+              </svg>
+              <span>{strings.listView}</span>
+            </>
+          ) : (
+            <>
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M9 4 3 7v13l6-3 6 3 6-3V4l-6 3-6-3Z" strokeLinejoin="round" />
+                <path d="M9 4v13M15 7v13" />
+              </svg>
+              <span>
+                {strings.mapView} ({totalMatchingCount.toLocaleString()})
+              </span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* Floating Bottom-End Controls: Saved Plan Pill + Scroll-Aware Back-to-Top */}
+      <div className="no-print pointer-events-none fixed bottom-[4.5rem] end-3 z-30 flex items-center gap-2 sm:end-5 md:bottom-6 md:end-6">
+        {savedResources.length > 0 && (
+          <Link
+            href={`/guide?lang=${lang}&ids=${savedResources.map((r) => r.id).join(",")}`}
+            className="pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#0b5d56] px-4 text-xs font-semibold text-white shadow-lg ring-1 ring-white/20 transition hover:bg-[#084742]"
+          >
+            <span>My Plan ({savedResources.length})</span>
+          </Link>
+        )}
+        {showBackToTop && (
+          <button
+            type="button"
+            aria-label="Back to top"
+            onClick={() => {
+              window.scrollTo({ top: 0, behavior: "smooth" });
+              document.getElementById("main-content")?.focus();
+            }}
+            className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-800 shadow-lg transition hover:bg-slate-50"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <path d="m18 15-6-6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        )}
+      </div>
     </AppShell>
   );
 }
