@@ -496,14 +496,23 @@ export function CommunityHubClient({
   const starterPaths = useMemo(() => bundle?.starter_paths ?? [], [bundle]);
   const spotlightEvents = useMemo(() => {
     const source = bundle?.resources ?? [];
-    return source
+    const sorted = source
       .filter((r) => r.is_event)
       .sort((a, b) => {
         const aT = a.event_starts_at ? new Date(a.event_starts_at).getTime() : Number.MAX_SAFE_INTEGER;
         const bT = b.event_starts_at ? new Date(b.event_starts_at).getTime() : Number.MAX_SAFE_INTEGER;
         return aT - bT;
-      })
-      .slice(0, 3);
+      });
+    // Pick up to 3 upcoming events across distinct states so the national spotlight feels genuinely nationwide
+    const picked: ResourceRow[] = [];
+    const seenStates = new Set<string>();
+    for (const ev of sorted) {
+      if (picked.length >= 3) break;
+      if (seenStates.has(ev.state)) continue;
+      seenStates.add(ev.state);
+      picked.push(ev);
+    }
+    return picked.length >= 3 ? picked : sorted.slice(0, 3);
   }, [bundle]);
 
   const translations = useMemo(() => {
@@ -1144,9 +1153,9 @@ export function CommunityHubClient({
       <section className="border-b border-teal-900/10 bg-[#e9f2ef]">
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="max-w-2xl">
-              <p className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#0b5d56]">
-                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-600" />
+            <div className="min-w-0 max-w-2xl">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold tracking-wide text-[#0b5d56]">
+                <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-emerald-600" />
                 <span>
                   {(bundle?.stats?.total_resources ?? 3587).toLocaleString()} verified services ·{" "}
                   100% of U.S. counties · Free &amp; anonymous

@@ -60,7 +60,7 @@ export function AppShell({
   ];
 
   return (
-    <div dir={dir} className="flex min-h-screen flex-col bg-[#f8f7f3] text-slate-900">
+    <div dir={dir} className="flex min-h-screen flex-col overflow-x-clip bg-[#f8f7f3] text-slate-900">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:rounded-lg focus:bg-[#0b5d56] focus:px-4 focus:py-2 text-sm font-medium text-white"
