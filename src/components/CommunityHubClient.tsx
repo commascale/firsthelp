@@ -694,9 +694,34 @@ export function CommunityHubClient({
       showAllCards || hasActiveFilters || highlightedResourceId !== null
         ? filteredResources
         : filteredResources.slice(0, INITIAL_VISIBLE_CARDS);
-    if (!pinnedResource || hasActiveFilters) return base;
+    const hasExplicitFilter =
+      selectedCategory !== "all" ||
+      hasLocationFilter ||
+      onlyNoId ||
+      onlyWalkIn ||
+      onlyFree ||
+      onlyOpenNow ||
+      onlyHudPriority ||
+      onlyEvents ||
+      searchQuery.trim().length > 0;
+    if (!pinnedResource || hasExplicitFilter) return base;
     return [pinnedResource, ...base.filter((r) => r.id !== pinnedResource.id)];
-  }, [filteredResources, showAllCards, hasActiveFilters, highlightedResourceId, pinnedResource]);
+  }, [
+    filteredResources,
+    showAllCards,
+    hasActiveFilters,
+    highlightedResourceId,
+    pinnedResource,
+    selectedCategory,
+    hasLocationFilter,
+    onlyNoId,
+    onlyWalkIn,
+    onlyFree,
+    onlyOpenNow,
+    onlyHudPriority,
+    onlyEvents,
+    searchQuery,
+  ]);
 
   const savedResources = useMemo(() => {
     if (savedIds.length === 0) return [];
@@ -739,18 +764,21 @@ export function CommunityHubClient({
 
   function handleUserStatesChange(next: string[]) {
     setSelectedStates(next);
+    if (areaSource === "edge" && next.length > 0) setUserCoords(null);
     setAreaSource(next.length > 0 || selectedCounties.length > 0 || selectedCities.length > 0 ? "manual" : "none");
     writeAreaPreference({ states: next, counties: selectedCounties, cities: selectedCities });
   }
 
   function handleUserCountiesChange(next: string[]) {
     setSelectedCounties(next);
+    if (areaSource === "edge" && next.length > 0) setUserCoords(null);
     setAreaSource(selectedStates.length > 0 || next.length > 0 || selectedCities.length > 0 ? "manual" : "none");
     writeAreaPreference({ states: selectedStates, counties: next, cities: selectedCities });
   }
 
   function handleUserCitiesChange(next: string[]) {
     setSelectedCities(next);
+    if (areaSource === "edge" && next.length > 0) setUserCoords(null);
     setAreaSource(selectedStates.length > 0 || selectedCounties.length > 0 || next.length > 0 ? "manual" : "none");
     writeAreaPreference({ states: selectedStates, counties: selectedCounties, cities: next });
   }
@@ -848,6 +876,10 @@ export function CommunityHubClient({
       setSearchQuery("");
       setShowAllCards(false);
       setRemoteResult(null);
+      if (areaSource === "edge") {
+        setUserCoords(null);
+        setAreaSource("none");
+      }
       setHighlightedResourceId(resourceId);
       setExpandedCards((prev) => ({ ...prev, [resourceId]: true }));
 
@@ -899,7 +931,7 @@ export function CommunityHubClient({
       }, 140);
       timersRef.current.push(id);
     },
-    [bundle, remoteResult, lang]
+    [bundle, remoteResult, lang, areaSource]
   );
 
   const handleSelectUniversalHit = useCallback(
