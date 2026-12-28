@@ -1373,10 +1373,10 @@ export function CommunityHubClient({
                 const tr = translations[ev.id];
                 const dt = ev.event_starts_at ? new Date(ev.event_starts_at) : null;
                 const monthLabel = dt && !Number.isNaN(dt.getTime())
-                  ? dt.toLocaleDateString("en-US", { month: "short" }).toUpperCase()
+                  ? dt.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }).toUpperCase()
                   : "NOW";
                 const dayLabel = dt && !Number.isNaN(dt.getTime())
-                  ? String(dt.getDate())
+                  ? String(dt.getUTCDate())
                   : "•";
                 return (
                   <button
