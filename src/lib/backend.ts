@@ -149,11 +149,13 @@ export interface ResolvedAreaInfo {
   lng: number;
   radius_miles: number;
   mode: "city_radius" | "query_radius";
+  corrected_from?: string | null;
 }
 
 export interface DirectoryQueryResult {
   total_count: number;
   resolved_area?: ResolvedAreaInfo | null;
+  fuzzy_category?: CategoryCode | null;
   resources: ResourceRow[];
   translations: ResourceTranslationRow[];
 }

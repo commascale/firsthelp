@@ -1724,8 +1724,24 @@ export function CommunityHubClient({
                   <strong className="font-semibold text-slate-950">
                     {activeRemoteResult.resolved_area.label}
                   </strong>{" "}
-                  <span className="text-[#0b5d56] font-medium">
+                  <span className="font-medium text-[#0b5d56]">
                     (within {activeRemoteResult.resolved_area.radius_miles} mi · includes surrounding areas)
+                  </span>
+                  {activeRemoteResult.resolved_area.corrected_from && (
+                    <span className="ms-1.5 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
+                      Matched from &ldquo;{activeRemoteResult.resolved_area.corrected_from}&rdquo;
+                    </span>
+                  )}
+                </span>
+              ) : activeRemoteResult?.fuzzy_category && deferredQuery.trim().length > 0 ? (
+                <span>
+                  Showing{" "}
+                  <strong className="font-semibold text-slate-950">
+                    {strings.categories[activeRemoteResult.fuzzy_category]}
+                  </strong>{" "}
+                  matches for{" "}
+                  <span className="font-medium text-slate-800">
+                    &ldquo;{deferredQuery.trim()}&rdquo;
                   </span>
                 </span>
               ) : areaSource === "gps" ? (
