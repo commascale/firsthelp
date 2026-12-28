@@ -1,14 +1,16 @@
-# FirstHelp — National Multilingual Community Help Hub
+# FirstHelp — National 10-Language Community Help Hub
 
 Built for the **AWS Builder Center "Amplify Your Ideas" Hackathon** (`#social-good`).
 
-**FirstHelp** is a free, anonymous, mobile-first, 5-language (**English, Arabic RTL, Spanish, Bosnian, Bengali**) community help directory covering **100% of U.S. counties** across **all 50 states + DC** — built on **AWS Amplify Gen 3** at **`$0.00/month`**.
+**FirstHelp** is a free, anonymous, mobile-first, **10-language** community help directory covering **100% of U.S. counties** across **all 50 states + DC** — built on **AWS Amplify Gen 3** at **`$0.00/month`**.
 
+- **Live Production App:** `https://firsthelp.amplify.app`
 - **No login, no ID, and no tracking required to browse.**
 - **3,587 verified services** (+4 national 24/7 crisis lines) across **51 jurisdictions**, **3,177 county/equivalent areas (100% of U.S. counties)**, **3,338 municipalities**, and **3,443 ZIP codes**.
 - **2,519 HUD High-Need priority listings (70.2%)** weighted toward Qualified Census Tracts (QCTs), Persistent Poverty Counties (Mississippi Delta, Appalachia, Southwest Border, Central Valley, Rust Belt, Tribal corridors), and high-CoC metros.
 - **3,108 IRS 501(c)(3) EIN-verified nonprofits** (sourced from official `irs.gov/pub/irs-soi` EO BMF + ProPublica API) and **323+ official HRSA Federally Qualified Health Centers** (`data.hrsa.gov`) with verified direct phone numbers and websites.
-- **17,935 pre-cached 5-language translations** (`EN`, `AR` full RTL, `ES`, `BS`, `BN`) at `$0/view` — plus automatic 5-language translation inside PostgreSQL whenever a new community flyer is approved.
+- **10 Full Languages (`$0/view`):** **English (`en`), Español (`es`), العربية (`ar`, full RTL), 中文 (`zh`), Tiếng Việt (`vi`), ไทย (`th`), Kreyòl (`ht`), اردو (`ur`, full RTL), বাংলা (`bn`), and Bosanski (`bs`)** — backed by **35,870 pre-cached translations** (`3,587 × 10`) in PostgreSQL 17, plus automatic 10-language generation inside PostgreSQL whenever a new community flyer is approved.
+- **Automatic Surrounding-Area Radius & Fuzzy Typo Search:** Typing any U.S. city or 5-digit ZIP (even with typos like `Detriot`, `Dearbourn`, `sheltr`, `pantrie`, or `imigration`) auto-corrects via PostgreSQL `pg_trgm` + `fuzzystrmatch` + `unaccent`, resolves the city/ZIP centroid, and returns surrounding municipalities sorted by Haversine mile distance with 1-tap `10 mi · 25 mi · 50 mi · Exact city` pills.
 
 ## AWS Agent Toolkit Proof
 
@@ -19,10 +21,10 @@ Full CLI installation and verification proof: [docs/AMPLIFY_SKILL_PROOF.md](./do
 
 ```mermaid
 flowchart LR
-  User["Resident / Caseworker\n(EN · AR RTL · ES · BS · BN)\nAnonymous · Offline PWA · Voice"] -->|"HTTPS · Managed WAF"| Next["AWS Amplify Gen 3\nNext.js 16 App Router (PPR)"]
+  User["Resident / Caseworker\n(10 Languages · AR & UR RTL)\nAnonymous · Offline PWA · Voice"] -->|"HTTPS · CloudFront Geo Headers\nManaged WAF"| Next["AWS Amplify Gen 3\nNext.js 16 App Router (SSR)\n284 KB HTML (33 KB gzip)"]
   Embed["Libraries / Cities / Faith Centers\n1-Line /embed Widget & 211 HSDS API"] --> Next
 
-  Next -->|"get_hub_bundle (322KB)\nquery_directory_resources (pg_trgm + Haversine)\nuniversal_search (18ms)"| PG["Amplify Gen 3\nServerless PostgreSQL 17\n(20 Migrations · 0 db lint warnings)"]
+  Next -->|"get_hub_bundle + CDN /api/facets\nquery_directory_resources (Haversine Radius)\nuniversal_search (pg_trgm + Levenshtein)"| PG["Amplify Gen 3\nServerless PostgreSQL 17\n35,870 Translations · 25 Migrations\n0 db lint warnings"]
   Next -->|"Better Auth JWT"| Auth["Amplify Gen 3 Better Auth\n(/submit & /verify RBAC)"]
   Next -->|"AWS SigV4 service_role\n(zero static secret keys)"| PG
 
@@ -37,16 +39,16 @@ flowchart LR
 
 | Capability | Implementation |
 | :--- | :--- |
-| **Anonymous Crisis-First UX** | 24/7 pinned `911 / 988 / SAMHSA / DV` crisis strip (auto-elevates on crisis keywords), survivor-safe **Quick Exit** (purges caches, Help Plan, offline pack, stops audio, redirects to `weather.gov`), and confidential DV shelter coordinate suppression. |
-| **Sub-20ms Nationwide Discovery** | `322 KB` SSR bootstrap (`get_hub_bundle`), PostgreSQL 17 `pg_trgm` GIN trigram search (`18.4ms` ZIP/universal search), privacy-first 1-tap **Near Me** Haversine distance sort, multi-select `State -> County -> City` filter, and zoom-adaptive state-clustered Leaflet Canvas map (`NationalResourceMap`). |
-| **5 Languages + Voice + Offline** | Instant switching across `EN / AR (RTL) / ES / BS / BN`, built-in 5-language **Voice Read-Aloud** (`Web Speech API`), **1-Tap Save Offline County Pack** for Airplane Mode / zero-signal emergencies, and anonymous device-only **My Help Plan**. |
+| **Anonymous Crisis-First UX** | 24/7 pinned `911 / 988 / SAMHSA / DV` crisis strip (auto-elevates on crisis keywords), zero login/ID/tracking required, and confidential domestic-violence shelter coordinate suppression. |
+| **Fast Nationwide Discovery & Fuzzy Radius Search** | `284 KB` (`33 KB` gzip) SSR first load with CloudFront viewer geo preloading and CDN-cached `/api/facets`; PostgreSQL 17 `pg_trgm` + `fuzzystrmatch` (Levenshtein) + `unaccent` typo-tolerant search; volume-weighted location-first type-ahead; automatic **25-mile surrounding-area Haversine radius** (`10 / 25 / 50 mi / Exact city`); privacy-first 1-tap **Near Me**; and a 60 FPS zoom-clustered Leaflet Canvas map (`NationalResourceMap`). |
+| **10 Languages + RTL + Voice + Offline** | Instant switching across `EN / ES / AR (RTL) / ZH / VI / TH / HT / UR (RTL) / BN / BS` (with `preload: false` on non-Latin fonts so English first load pays zero font penalty), 10-language **Voice Read-Aloud** (`Web Speech API`), **1-Tap Save Offline County Pack** for Airplane Mode / zero-signal emergencies, and anonymous device-only **My Help Plan**. |
 | **Bridging the Digital Divide** | Printable **1-Page Personalized Help Plan**, **Neighborhood QR Poster** (`/guide?mode=poster`), and **8-Tab Scissor-Cut Tear-Off Bulletin Flyer** (`/guide?mode=tearoff`) for laundromats, clinics, and bus stops. |
 | **Civic Infrastructure** | 1-line **Embeddable County Widget** (`/embed?states=MS&counties=Hinds`), live embed code builder on `/sources`, subscribeable `/api/calendar.ics` feed, and CORS-enabled **Open Data API** (`/api/public/resources?format=json\|geojson\|hsds` — Open Referral 211 HSDS v3 compatible). |
-| **Autonomous `$0` Workers & Moderation** | Scheduled 6-hour worker (`/api/workers/ingest` via `.github/workflows/ingest-worker.yml`) scanning live Bluesky/HUD RSS feeds, sweeping dead links, and rotating through HUD High-Need states for new IRS 501(c)(3) nonprofits; tiered **Auto-Moderation Engine** (`/api/moderation/report`); region-scoped verifier portal (`/verify`) with mandatory sensitive-listing safety checklists, live operational status toggles, and automatic 5-language publishing. |
+| **Autonomous `$0` Workers & Moderation** | Scheduled 6-hour worker (`/api/workers/ingest` via [`.github/workflows/ingest-worker.yml`](./.github/workflows/ingest-worker.yml)) scanning live Bluesky/HUD RSS feeds, sweeping dead links, and rotating through HUD High-Need states for new IRS 501(c)(3) nonprofits; tiered **Auto-Moderation Engine** (`/api/moderation/report`); region-scoped verifier portal (`/verify`) with mandatory sensitive-listing safety checklists, live operational status toggles, and automatic 10-language publishing. |
 
 ## Strict Security & Privacy Model
 
-- **Zero `db lint` warnings** across all 20 SQL migrations (`aws amplifygen3 db lint`).
+- **Zero `db lint` warnings** across all **25 SQL migrations** (`aws amplifygen3 db lint`).
 - **Least-Privilege Row-Level Security (RLS)** on every table; private PII tables (`content_reports`, `volunteer_signups`) return `HTTP 401` to anonymous reads.
 - **Zero Static Secret Keys:** Server-side moderation and ingestion workers authenticate to Serverless PostgreSQL via **AWS SigV4 (`fromNodeProviderChain()`)** using Amplify Gen 3's scoped deployment role (`amplifygen3:Connect`).
 - **Strict CSP & Framing Isolation:** `X-Frame-Options: DENY` + `frame-ancestors 'none'` everywhere except `/embed` (`frame-ancestors https:`), `Permissions-Policy: geolocation=(self)`, and SSRF validation blocking private/link-local IPs on all outbound URL checks.
@@ -62,7 +64,7 @@ flowchart LR
    ```bash
    aws agent-toolkit add-skill --skill-name aws-amplify
    ```
-4. **Run the full local Amplify Gen 3 stack (Postgres 17 + 20 migrations + Better Auth + Next.js):**
+4. **Run the full local Amplify Gen 3 stack (Postgres 17 + 25 migrations + Better Auth + Next.js):**
    ```bash
    aws amplifygen3 local run
    ```
