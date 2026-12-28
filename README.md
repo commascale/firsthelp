@@ -1,23 +1,59 @@
-# FirstHelp (Working Name) — Multilingual Community Help Hub
+# FirstHelp — National Multilingual Community Help Hub
 
 Built for the **AWS Builder Center "Amplify Your Ideas" Hackathon** (`#social-good`).
 
-An anonymous, mobile-first, 5-language community help hub anchored in **Metro Detroit / Southeast Michigan** (Wayne, Oakland, and Macomb counties), helping newcomers and residents in crisis find **56 verified local services** — **no login required to browse**.
+**FirstHelp** is a free, anonymous, mobile-first, 5-language (**English, Arabic RTL, Spanish, Bosnian, Bengali**) community help directory covering **100% of U.S. counties** across **all 50 states + DC** — built on **AWS Amplify Gen 3** at **`$0.00/month`**.
+
+- **No login, no ID, and no tracking required to browse.**
+- **3,587 verified services** (+4 national 24/7 crisis lines) across **51 jurisdictions**, **3,177 county/equivalent areas (100% of U.S. counties)**, **3,338 municipalities**, and **3,443 ZIP codes**.
+- **2,519 HUD High-Need priority listings (70.2%)** weighted toward Qualified Census Tracts (QCTs), Persistent Poverty Counties (Mississippi Delta, Appalachia, Southwest Border, Central Valley, Rust Belt, Tribal corridors), and high-CoC metros.
+- **3,108 IRS 501(c)(3) EIN-verified nonprofits** (sourced from official `irs.gov/pub/irs-soi` EO BMF + ProPublica API) and **323+ official HRSA Federally Qualified Health Centers** (`data.hrsa.gov`) with verified direct phone numbers and websites.
+- **17,935 pre-cached 5-language translations** (`EN`, `AR` full RTL, `ES`, `BS`, `BN`) at `$0/view` — plus automatic 5-language translation inside PostgreSQL whenever a new community flyer is approved.
 
 ## AWS Agent Toolkit Proof
 
-This project was scaffolded, configured, and deployed using the official **AWS Agent Toolkit `aws-amplify` (v3) skill**.  
-Full installation & verification proof: [docs/AMPLIFY_SKILL_PROOF.md](./docs/AMPLIFY_SKILL_PROOF.md)
+This project was scaffolded, migrated, secured, and deployed using the official **AWS Agent Toolkit `aws-amplify` (v3) skill**.  
+Full CLI installation and verification proof: [docs/AMPLIFY_SKILL_PROOF.md](./docs/AMPLIFY_SKILL_PROOF.md)
 
-## Architecture (AWS Amplify Gen 3)
+## System Architecture (`$0.00/month` on AWS Amplify Gen 3 Basic Plan)
 
-- **Frontend:** Next.js 16 (App Router, TypeScript, Tailwind CSS) with ISR-cached server-side bundle loading (`get_hub_bundle()`), 0ms 5-language switching (**English, Arabic RTL, Spanish, Bosnian, Bengali**), lazy-loaded interactive Metro Detroit OpenStreetMap view, 1-page printable newcomer packet (`/guide`), survivor-safe Quick Exit, and deterministic crisis pinning (`911`, `988`, `SAMHSA`, `National DV Hotline`).
-- **Database:** Amplify Gen 3 **Serverless PostgreSQL 17** (`migrations/*.sql`) with **strict least-privilege Row-Level Security (RLS)**, `SECURITY INVOKER` cross-language + ZIP-code universal search RPC (`public.universal_search`), and atomic verifier publishing (`public.approve_submission`).
-- **Authentication & Authorization:** Amplify Gen 3 **Better Auth** protects **both** community posting (`/submit`) and verifier moderation (`/verify`). New accounts default to `contributor` (blocked from self-escalation by RLS + column grants); administrators promote trusted nonprofit verifiers via `aws amplifygen3 db query`. Help-seekers remain 100% anonymous.
+```mermaid
+flowchart LR
+  User["Resident / Caseworker\n(EN · AR RTL · ES · BS · BN)\nAnonymous · Offline PWA · Voice"] -->|"HTTPS · Managed WAF"| Next["AWS Amplify Gen 3\nNext.js 16 App Router (PPR)"]
+  Embed["Libraries / Cities / Faith Centers\n1-Line /embed Widget & 211 HSDS API"] --> Next
 
-## Local Setup (5 Steps)
+  Next -->|"get_hub_bundle (322KB)\nquery_directory_resources (pg_trgm + Haversine)\nuniversal_search (18ms)"| PG["Amplify Gen 3\nServerless PostgreSQL 17\n(20 Migrations · 0 db lint warnings)"]
+  Next -->|"Better Auth JWT"| Auth["Amplify Gen 3 Better Auth\n(/submit & /verify RBAC)"]
+  Next -->|"AWS SigV4 service_role\n(zero static secret keys)"| PG
 
-1. **Prerequisites:** Node.js 22.12+, Docker (for local Postgres + Better Auth), and AWS CLI v2 (`>= 2.44`).
+  Cron["GitHub Actions Cron\nEvery 6 Hours ($0/mo)"] -->|"Bearer WORKER_CRON_SECRET"| Worker["POST /api/workers/ingest\n1. Bluesky + HUD/Civic RSS\n2. SSRF-Safe Dead-Link Sweeper\n3. 50-State IRS 501(c)(3) HUD Sweep"]
+  Worker -->|"SigV4 service_role\n-> pending queue"| PG
+
+  Resident["Resident 'Report' Flag"] -->|"POST /api/moderation/report\n(SSRF-safe HEAD + risk score)"| AutoMod["Auto-Moderation Engine\nwatch / escalate / auto-pause"]
+  AutoMod -->|"SigV4 service_role"| PG
+```
+
+## Core Capabilities
+
+| Capability | Implementation |
+| :--- | :--- |
+| **Anonymous Crisis-First UX** | 24/7 pinned `911 / 988 / SAMHSA / DV` crisis strip (auto-elevates on crisis keywords), survivor-safe **Quick Exit** (purges caches, Help Plan, offline pack, stops audio, redirects to `weather.gov`), and confidential DV shelter coordinate suppression. |
+| **Sub-20ms Nationwide Discovery** | `322 KB` SSR bootstrap (`get_hub_bundle`), PostgreSQL 17 `pg_trgm` GIN trigram search (`18.4ms` ZIP/universal search), privacy-first 1-tap **Near Me** Haversine distance sort, multi-select `State -> County -> City` filter, and zoom-adaptive state-clustered Leaflet Canvas map (`NationalResourceMap`). |
+| **5 Languages + Voice + Offline** | Instant switching across `EN / AR (RTL) / ES / BS / BN`, built-in 5-language **Voice Read-Aloud** (`Web Speech API`), **1-Tap Save Offline County Pack** for Airplane Mode / zero-signal emergencies, and anonymous device-only **My Help Plan**. |
+| **Bridging the Digital Divide** | Printable **1-Page Personalized Help Plan**, **Neighborhood QR Poster** (`/guide?mode=poster`), and **8-Tab Scissor-Cut Tear-Off Bulletin Flyer** (`/guide?mode=tearoff`) for laundromats, clinics, and bus stops. |
+| **Civic Infrastructure** | 1-line **Embeddable County Widget** (`/embed?states=MS&counties=Hinds`), live embed code builder on `/sources`, subscribeable `/api/calendar.ics` feed, and CORS-enabled **Open Data API** (`/api/public/resources?format=json\|geojson\|hsds` — Open Referral 211 HSDS v3 compatible). |
+| **Autonomous `$0` Workers & Moderation** | Scheduled 6-hour worker (`/api/workers/ingest` via `.github/workflows/ingest-worker.yml`) scanning live Bluesky/HUD RSS feeds, sweeping dead links, and rotating through HUD High-Need states for new IRS 501(c)(3) nonprofits; tiered **Auto-Moderation Engine** (`/api/moderation/report`); region-scoped verifier portal (`/verify`) with mandatory sensitive-listing safety checklists, live operational status toggles, and automatic 5-language publishing. |
+
+## Strict Security & Privacy Model
+
+- **Zero `db lint` warnings** across all 20 SQL migrations (`aws amplifygen3 db lint`).
+- **Least-Privilege Row-Level Security (RLS)** on every table; private PII tables (`content_reports`, `volunteer_signups`) return `HTTP 401` to anonymous reads.
+- **Zero Static Secret Keys:** Server-side moderation and ingestion workers authenticate to Serverless PostgreSQL via **AWS SigV4 (`fromNodeProviderChain()`)** using Amplify Gen 3's scoped deployment role (`amplifygen3:Connect`).
+- **Strict CSP & Framing Isolation:** `X-Frame-Options: DENY` + `frame-ancestors 'none'` everywhere except `/embed` (`frame-ancestors https:`), `Permissions-Policy: geolocation=(self)`, and SSRF validation blocking private/link-local IPs on all outbound URL checks.
+
+## Local Setup & Deployment
+
+1. **Prerequisites:** Node.js `22.12+`, Docker (for local Postgres + Better Auth), and AWS CLI v2 (`>= 2.44`).
 2. **Install dependencies:**
    ```bash
    npm install
@@ -26,20 +62,17 @@ Full installation & verification proof: [docs/AMPLIFY_SKILL_PROOF.md](./docs/AMP
    ```bash
    aws agent-toolkit add-skill --skill-name aws-amplify
    ```
-4. **Run the full local Amplify Gen 3 stack (Postgres 17 + migrations + Better Auth + Next.js dev server):**
+4. **Run the full local Amplify Gen 3 stack (Postgres 17 + 20 migrations + Better Auth + Next.js):**
    ```bash
    aws amplifygen3 local run
    ```
-5. **Deploy to AWS Amplify Gen 3 preview (`us-east-2`):**
+5. **Deploy to AWS Amplify Gen 3 (`us-east-2`):**
    ```bash
-   aws amplifygen3 deploy
+   aws amplifygen3 deploy --env preview
    ```
-
-### Promoting a Verified Nonprofit Moderator (Admin-Only)
-
-```bash
-aws amplifygen3 db query "update public.verifier_profiles set role = 'verifier' where user_id = '<USER_ID>'" --env preview
-```
+6. **Enable the `$0/mo` 6-hour scheduled worker:**
+   - Set `WORKER_CRON_SECRET` in Amplify: `openssl rand -hex 32 | aws amplifygen3 var set WORKER_CRON_SECRET --secret -e production`
+   - Set GitHub Actions variable `FIRSTHELP_APP_URL` and secret `WORKER_CRON_SECRET` — [`.github/workflows/ingest-worker.yml`](./.github/workflows/ingest-worker.yml) handles the rest automatically.
 
 ## License
 
