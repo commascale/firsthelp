@@ -40,6 +40,14 @@ export function PrintableGuideClient({
   );
   const [bundle, setBundle] = useState<HubBundle | null>(initialBundle);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
+  const [siteOrigin, setSiteOrigin] = useState("https://firsthelp.amplify.app");
+
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setSiteOrigin(window.location.origin);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
 
   const langMeta = useMemo(
     () => LANGUAGES.find((l) => l.code === lang) ?? LANGUAGES[0],
@@ -107,10 +115,7 @@ export function PrintableGuideClient({
   }, [bundle, lang]);
 
   const targetShareUrl = useMemo(() => {
-    const origin =
-      typeof window !== "undefined"
-        ? window.location.origin
-        : "https://preview-agbb--firsthelp.amplify.app";
+    const origin = siteOrigin;
     const params = new URLSearchParams();
     if (lang !== "en") params.set("lang", lang);
     if (countyFilter !== "all") params.set("counties", countyFilter);
@@ -119,7 +124,7 @@ export function PrintableGuideClient({
     if (initialCategory) params.set("cat", initialCategory);
     const qs = params.toString();
     return qs ? `${origin}/?${qs}` : `${origin}/`;
-  }, [lang, countyFilter, initialCounties, initialCities, initialCategory]);
+  }, [siteOrigin, lang, countyFilter, initialCounties, initialCities, initialCategory]);
 
   // Generate offline scannable QR code PNG data URL for the Neighborhood Bulletin Poster
   useEffect(() => {
