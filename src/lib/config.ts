@@ -5,7 +5,7 @@ export const US_STATE_CODES = [
 ] as const;
 
 export const APP_CONFIG = {
-  /** Single brand name constant — swap here once final name is locked */
+  /** Locked brand identity */
   name: "FirstHelp",
   slug: "firsthelp",
   regionLabel: "National Community Help Directory",
