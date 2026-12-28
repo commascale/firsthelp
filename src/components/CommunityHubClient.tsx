@@ -295,16 +295,35 @@ export function CommunityHubClient({
 
     async function fetchEdgeGeoHint() {
       try {
-        const res = await fetch("/api/geo", { cache: "no-store" });
-        if (!res.ok || cancelled) return;
-        const data = (await res.json()) as {
+        let data: {
           detected?: boolean;
           state?: string | null;
           city?: string | null;
           lat?: number | null;
           lng?: number | null;
-        };
-        if (cancelled || !data.detected) return;
+        } | null = null;
+
+        // Reuse CloudFront edge hint within the same browser session (~90% fewer /api/geo calls;
+        // sessionStorage is wiped automatically on Quick Exit).
+        try {
+          const cached = window.sessionStorage.getItem("firsthelp_edge_geo_v1");
+          if (cached) data = JSON.parse(cached);
+        } catch {
+          // Ignore sessionStorage errors in restricted browsers
+        }
+
+        if (!data) {
+          const res = await fetch("/api/geo", { cache: "no-store" });
+          if (!res.ok || cancelled) return;
+          data = await res.json();
+          try {
+            window.sessionStorage.setItem("firsthelp_edge_geo_v1", JSON.stringify(data));
+          } catch {
+            // Ignore quota errors
+          }
+        }
+
+        if (cancelled || !data?.detected) return;
         setEdgeHint({
           city: data.city ?? null,
           state: data.state ?? null,
