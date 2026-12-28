@@ -141,8 +141,19 @@ export interface MapPinRow {
   addr: string;
 }
 
+export interface ResolvedAreaInfo {
+  label: string;
+  city: string;
+  state: string;
+  lat: number;
+  lng: number;
+  radius_miles: number;
+  mode: "city_radius" | "query_radius";
+}
+
 export interface DirectoryQueryResult {
   total_count: number;
+  resolved_area?: ResolvedAreaInfo | null;
   resources: ResourceRow[];
   translations: ResourceTranslationRow[];
 }

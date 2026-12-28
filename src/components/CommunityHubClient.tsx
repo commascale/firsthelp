@@ -130,6 +130,10 @@ export function CommunityHubClient({
   const [selectedCities, setSelectedCities] = useState<string[]>(() =>
     parseCsvParam(searchParams.get("cities"))
   );
+  const [radiusMiles, setRadiusMiles] = useState<number>(() => {
+    const raw = Number(searchParams.get("radius"));
+    return [0, 10, 25, 50].includes(raw) ? raw : 25;
+  });
 
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get("q") ?? "");
   const deferredQuery = useDeferredValue(searchQuery);
@@ -217,6 +221,7 @@ export function CommunityHubClient({
     if (selectedStates.length > 0) params.set("states", selectedStates.join(","));
     if (selectedCounties.length > 0) params.set("counties", selectedCounties.join(","));
     if (selectedCities.length > 0) params.set("cities", selectedCities.join(","));
+    if (radiusMiles !== 25) params.set("radius", String(radiusMiles));
     if (searchQuery.trim()) params.set("q", searchQuery.trim());
     if (viewMode !== "list") params.set("view", viewMode);
     if (onlyNoId) params.set("noId", "1");
@@ -234,6 +239,7 @@ export function CommunityHubClient({
     selectedStates,
     selectedCounties,
     selectedCities,
+    radiusMiles,
     searchQuery,
     viewMode,
     onlyNoId,
@@ -595,6 +601,7 @@ export function CommunityHubClient({
           p_offset: 0,
           p_lat: userCoords?.lat ?? null,
           p_lng: userCoords?.lng ?? null,
+          p_radius_miles: radiusMiles,
         });
         if (!cancelled && !error && data) {
           setRemoteResult(data as DirectoryQueryResult);
@@ -634,6 +641,7 @@ export function CommunityHubClient({
     onlyEvents,
     remoteLimit,
     userCoords,
+    radiusMiles,
   ]);
 
   // Stream compact Canvas map pins across ALL 3,005+ US counties whenever Map view is active
@@ -654,6 +662,7 @@ export function CommunityHubClient({
           p_free: onlyFree,
           p_hud: onlyHudPriority,
           p_events: onlyEvents,
+          p_radius_miles: radiusMiles,
         });
         if (!cancelled && !error && Array.isArray(data)) {
           setMapPins(data as MapPinRow[]);
@@ -678,6 +687,7 @@ export function CommunityHubClient({
     onlyFree,
     onlyHudPriority,
     onlyEvents,
+    radiusMiles,
   ]);
 
   const filteredResources = useMemo(() => {
@@ -799,6 +809,7 @@ export function CommunityHubClient({
     setSelectedStates([]);
     setSelectedCounties([]);
     setSelectedCities([]);
+    setRadiusMiles(25);
     setOnlyNoId(false);
     setOnlyWalkIn(false);
     setOnlyFree(false);
@@ -1008,8 +1019,13 @@ export function CommunityHubClient({
       }
 
       if (hit.entity_type === "municipality") {
-        setSelectedCities([hit.title]);
-        setSelectedCounties([hit.county]);
+        const stateMatch = hit.title.match(/,\s*([A-Z]{2})$/) ?? hit.match_hint.match(/,\s*([A-Z]{2})$/);
+        const cityName = (hit.city || hit.title.split(",")[0] || "").trim();
+        if (areaSource === "edge") setUserCoords(null);
+        setAreaSource("manual");
+        setSelectedStates(stateMatch ? [stateMatch[1]] : []);
+        setSelectedCounties([]);
+        setSelectedCities(cityName ? [cityName] : []);
         setSelectedCategory("all");
         setSearchQuery("");
         setHighlightedResourceId(null);
@@ -1023,7 +1039,7 @@ export function CommunityHubClient({
         jumpToResourceCard(hit.entity_id);
       }
     },
-    [jumpToResourceCard]
+    [jumpToResourceCard, areaSource]
   );
 
   function handleMobileSearchTap() {
@@ -1698,10 +1714,20 @@ export function CommunityHubClient({
             </p>
           )}
 
-          {/* Transparent Location Relevance Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-white/80 px-3 py-1.5 text-xs text-slate-600">
+          {/* Transparent Location Relevance & Surrounding-Area Radius Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-xs text-slate-600">
             <div className="flex flex-wrap items-center gap-1.5">
-              {areaSource === "gps" ? (
+              {activeRemoteResult?.resolved_area ? (
+                <span>
+                  Showing help in &amp; around{" "}
+                  <strong className="font-semibold text-slate-950">
+                    {activeRemoteResult.resolved_area.label}
+                  </strong>{" "}
+                  <span className="text-[#0b5d56] font-medium">
+                    (within {activeRemoteResult.resolved_area.radius_miles} mi · includes surrounding areas)
+                  </span>
+                </span>
+              ) : areaSource === "gps" ? (
                 <span className="font-medium text-[#0b5d56]">
                   Sorted by your exact location (private — never stored)
                 </span>
@@ -1724,14 +1750,43 @@ export function CommunityHubClient({
                   <strong className="font-semibold text-slate-900">
                     {[...selectedCities, ...selectedCounties.map((c) => `${c} County`), ...selectedStates].join(", ")}
                   </strong>
+                  {selectedCities.length === 1 && radiusMiles === 0 ? " (exact city only)" : ""}
                 </span>
               ) : (
                 <span>
-                  Viewing all 50 states — use GPS or enter any ZIP/city above to sort closest first
+                  Viewing all 50 states — type any city or ZIP above to include surrounding areas within {radiusMiles} mi
                 </span>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {(Boolean(activeRemoteResult?.resolved_area) || selectedCities.length === 1 || (radiusMiles === 0 && deferredQuery.trim().length >= 3)) && (
+                <div
+                  role="group"
+                  aria-label="Surrounding area radius"
+                  className="inline-flex items-center gap-0.5 rounded-full border border-slate-200 bg-white p-0.5"
+                >
+                  {[
+                    { value: 10, label: "10 mi" },
+                    { value: 25, label: "25 mi" },
+                    { value: 50, label: "50 mi" },
+                    { value: 0, label: "Exact city" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      aria-pressed={radiusMiles === opt.value}
+                      onClick={() => setRadiusMiles(opt.value)}
+                      className={
+                        radiusMiles === opt.value
+                          ? "rounded-full bg-[#063b36] px-2.5 py-0.5 text-[11px] font-semibold text-white"
+                          : "rounded-full px-2.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+                      }
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               {areaSource !== "gps" && (
                 <button
                   type="button"

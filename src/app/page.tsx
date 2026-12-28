@@ -46,6 +46,7 @@ interface HomeSearchParams {
   states?: string;
   counties?: string;
   cities?: string;
+  radius?: string;
   cat?: string;
   q?: string;
   noId?: string;
@@ -67,6 +68,8 @@ async function HubWithInitialData({
   const states = parseCsv(params?.states).map((s) => s.toUpperCase());
   const counties = parseCsv(params?.counties);
   const cities = parseCsv(params?.cities);
+  const rawRadius = Number(params?.radius);
+  const radius = [0, 10, 25, 50].includes(rawRadius) ? rawRadius : 25;
   const cat = params?.cat && params.cat !== "all" ? params.cat : null;
   const q = params?.q?.trim() || null;
   const noId = params?.noId === "1";
@@ -114,6 +117,7 @@ async function HubWithInitialData({
         p_offset: 0,
         p_lat: null,
         p_lng: null,
+        p_radius_miles: radius,
       });
       if (data && Array.isArray(data.resources)) {
         initialQueryResult = data as DirectoryQueryResult;
