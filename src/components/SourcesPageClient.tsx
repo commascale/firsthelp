@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LANGUAGES, US_STATE_CODES, type LangCode } from "@/lib/config";
 import type { HubBundle } from "@/lib/backend";
 import {
@@ -20,6 +20,14 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
   const [embedCounty, setEmbedCounty] = useState("");
   const [embedLang, setEmbedLang] = useState<LangCode>("en");
   const [embedCopied, setEmbedCopied] = useState(false);
+  const [embedOrigin, setEmbedOrigin] = useState("https://firsthelp.amplify.app");
+
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setEmbedOrigin(window.location.origin);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
 
   const embedPath = useMemo(() => {
     const p = new URLSearchParams();
@@ -29,10 +37,6 @@ export function SourcesPageClient({ bundle }: SourcesPageClientProps) {
     return `/embed?${p.toString()}`;
   }, [embedState, embedCounty, embedLang]);
 
-  const embedOrigin =
-    typeof window !== "undefined"
-      ? window.location.origin
-      : "https://preview-agbb--firsthelp.amplify.app";
   const embedIframeSnippet = `<iframe src="${embedOrigin}${embedPath}" title="FirstHelp Verified Community Directory" width="100%" height="560" style="border:0;border-radius:12px;" loading="lazy"></iframe>`;
 
   async function handleCopyEmbed() {
