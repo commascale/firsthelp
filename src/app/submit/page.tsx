@@ -19,6 +19,7 @@ import {
 import { isValidHttpUrl } from "@/lib/urlSafety";
 import { AppShell } from "@/components/AppShell";
 import { AuthGateCard, type AuthenticatedUser } from "@/components/AuthGateCard";
+import { ensureVerifierProfile } from "@/lib/authProfile";
 
 const SAMPLE_SOCIAL_CAPTIONS = [
   {
@@ -111,13 +112,9 @@ export default function SubmitResourcePage() {
         const sessionUser = (data?.session?.user ?? null) as AuthenticatedUser | null;
         setUser(sessionUser);
         if (sessionUser) {
-          const profRes = await backend
-            .from("verifier_profiles")
-            .select("user_id, display_name, organization, role, created_at")
-            .eq("user_id", sessionUser.id)
-            .maybeSingle();
-          if (!cancelled && !profRes.error) {
-            setProfile((profRes.data ?? null) as VerifierProfileRow | null);
+          const loadedProfile = await ensureVerifierProfile(backend, sessionUser, false);
+          if (!cancelled) {
+            setProfile(loadedProfile);
           }
           await loadMySubmissions(sessionUser.id);
         }
@@ -360,12 +357,8 @@ export default function SubmitResourcePage() {
           <div className="mt-6">
             <AuthGateCard
               title="Sign in to contribute"
-              subtitle="Sign in or create a free contributor account to submit flyers and updates."
-              onAuthenticated={async (authUser, prof) => {
-                setUser(authUser);
-                setProfile(prof);
-                await loadMySubmissions(authUser.id);
-              }}
+              subtitle="Enter your email to get a one-click sign-in link and submit flyers or local updates — no password needed."
+              callbackPath="/submit"
             />
           </div>
         ) : (

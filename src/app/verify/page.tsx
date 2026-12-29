@@ -27,6 +27,7 @@ import {
 import { revalidateHubCache } from "@/app/actions";
 import { AppShell } from "@/components/AppShell";
 import { AuthGateCard, type AuthenticatedUser } from "@/components/AuthGateCard";
+import { ensureVerifierProfile } from "@/lib/authProfile";
 
 const CITY_DEFAULT_COORDS: Record<string, [number, number]> = {
   detroit: [42.3314, -83.0458],
@@ -224,16 +225,7 @@ export default function VerifyPortalPage() {
         const sessionUser = (data?.session?.user ?? null) as AuthenticatedUser | null;
         setUser(sessionUser);
         if (sessionUser) {
-          const profRes = await backend
-            .from("verifier_profiles")
-            .select(
-              "user_id, display_name, organization, role, assigned_states, assigned_counties, created_at"
-            )
-            .eq("user_id", sessionUser.id)
-            .maybeSingle();
-          const loadedProfile = (!profRes.error
-            ? profRes.data
-            : null) as VerifierProfileRow | null;
+          const loadedProfile = await ensureVerifierProfile(backend, sessionUser, true);
           if (!cancelled) setProfile(loadedProfile);
           const allowed =
             loadedProfile?.role === "verifier" || loadedProfile?.role === "admin";
@@ -660,13 +652,8 @@ export default function VerifyPortalPage() {
           <div className="mt-6">
             <AuthGateCard
               title="Sign in to review listings"
-              subtitle="Approved verifiers can publish, edit, or pause listings in their assigned region. Contributors can check their submitted posts."
-              onAuthenticated={async (authUser, prof) => {
-                setUser(authUser);
-                setProfile(prof);
-                const allowed = prof?.role === "verifier" || prof?.role === "admin";
-                await loadModeratorData(allowed);
-              }}
+              subtitle="Enter your email for a one-click passwordless sign-in link. Approved verifiers can publish, edit, or pause listings in their assigned region."
+              callbackPath="/verify"
             />
           </div>
         ) : (

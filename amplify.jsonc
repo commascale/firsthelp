@@ -13,7 +13,12 @@
     "auth": {
       "appName": "FirstHelp",
       "emailAndPassword": {
-        "enabled": true
+        "enabled": false
+      },
+      "plugins": {
+        "magicLink": {
+          "enabled": true
+        }
       }
     }
   }

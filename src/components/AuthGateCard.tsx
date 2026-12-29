@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { getBackend, type VerifierProfileRow } from "@/lib/backend";
+import { savePendingProfileDraft } from "@/lib/authProfile";
 
 export interface AuthenticatedUser {
   id: string;
@@ -12,7 +13,8 @@ export interface AuthenticatedUser {
 interface AuthGateCardProps {
   title: string;
   subtitle?: string;
-  onAuthenticated: (
+  callbackPath?: string;
+  onAuthenticated?: (
     user: AuthenticatedUser,
     profile: VerifierProfileRow | null
   ) => void;
@@ -21,276 +23,252 @@ interface AuthGateCardProps {
 export function AuthGateCard({
   title,
   subtitle,
-  onAuthenticated,
+  callbackPath,
 }: AuthGateCardProps) {
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [organization, setOrganization] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [showProfileFields, setShowProfileFields] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldownSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSeconds]);
+
+  async function sendLink(targetEmail: string) {
     setBusy(true);
     setErrorMsg(null);
 
     try {
       const backend = getBackend();
-      const trimmedEmail = email.trim();
-      const trimmedName =
-        fullName.trim() || trimmedEmail.split("@")[0] || "Community Member";
-
-      if (mode === "signup") {
-        const signUpRes = await backend.auth.signUp.email({
-          email: trimmedEmail,
-          password,
-          name: trimmedName,
-        });
-        if (signUpRes.error) {
-          setErrorMsg(
-            signUpRes.error.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"
-              ? "An account with that email already exists. Switch to Sign in."
-              : signUpRes.error.message || "Could not create account."
-          );
-          return;
-        }
+      const trimmedEmail = targetEmail.trim().toLowerCase();
+      if (!trimmedEmail || !trimmedEmail.includes("@")) {
+        setErrorMsg("Enter a valid email address.");
+        return;
       }
 
-      const signInRes = await backend.auth.signIn.email({
+      if (fullName.trim() || organization.trim()) {
+        savePendingProfileDraft({
+          email: trimmedEmail,
+          displayName: fullName.trim(),
+          organization: organization.trim(),
+        });
+      }
+
+      const resolvedPath =
+        callbackPath ||
+        (typeof window !== "undefined" ? window.location.pathname : "/");
+      const callbackURL =
+        typeof window !== "undefined"
+          ? new URL(resolvedPath, window.location.origin).href
+          : resolvedPath;
+
+      const res = await backend.auth.signIn.magicLink({
         email: trimmedEmail,
-        password,
+        callbackURL,
       });
 
-      if (signInRes.error) {
-        setErrorMsg(
-          signInRes.error.code === "INVALID_EMAIL_OR_PASSWORD"
-            ? "Incorrect email or password."
-            : signInRes.error.message || "Could not sign in."
-        );
-        return;
-      }
-
-      const { data: sessionData } = await backend.auth.getSession();
-      const sessionUser = sessionData?.session?.user as AuthenticatedUser | undefined;
-      if (!sessionUser) {
-        setErrorMsg("Signed in, but no active session was returned. Please try again.");
-        return;
-      }
-
-      const existingRes = await backend
-        .from("verifier_profiles")
-        .select("user_id, display_name, organization, role, created_at")
-        .eq("user_id", sessionUser.id)
-        .maybeSingle();
-
-      let profile = (existingRes.data ?? null) as VerifierProfileRow | null;
-
-      if (!profile) {
-        const insertRes = await backend
-          .from("verifier_profiles")
-          .insert({
-            user_id: sessionUser.id,
-            display_name: sessionUser.name || trimmedName,
-            organization: organization.trim(),
-            role: "contributor",
-          })
-          .select("user_id, display_name, organization, role, created_at")
-          .single();
-
-        if (insertRes.error) {
+      if (res.error) {
+        const code = res.error.code || "";
+        if (code === "over_request_rate_limit") {
+          setErrorMsg("Too many link requests. Please wait a minute and try again.");
+        } else if (res.error.status === 500) {
           setErrorMsg(
-            insertRes.error.message || "Signed in, but could not finish setting up your profile."
+            "Could not deliver to that address. Please use a real email address (test domains like example.com are not supported)."
           );
-          return;
+        } else {
+          setErrorMsg(res.error.message || "Could not send sign-in link.");
         }
-        profile = insertRes.data as VerifierProfileRow;
+        return;
       }
 
-      setPassword("");
-      onAuthenticated(sessionUser, profile);
+      setSentTo(trimmedEmail);
+      setCooldownSeconds(60);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Authentication failed.");
+      setErrorMsg(err instanceof Error ? err.message : "Could not send sign-in link.");
     } finally {
       setBusy(false);
     }
   }
 
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    await sendLink(email);
+  }
+
   return (
     <section
       aria-labelledby="auth-gate-heading"
-      className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6"
+      className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
     >
-      <h2 id="auth-gate-heading" className="text-base font-semibold text-slate-950">
+      <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
+        <span aria-hidden="true">✦</span> Passwordless sign-in
+      </div>
+
+      <h2 id="auth-gate-heading" className="mt-3 text-lg font-semibold text-slate-950">
         {title}
       </h2>
       {subtitle && <p className="mt-1 text-sm text-slate-600">{subtitle}</p>}
 
-      <div className="mt-4 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
-        <button
-          type="button"
-          aria-pressed={mode === "signin"}
-          onClick={() => {
-            setMode("signin");
-            setErrorMsg(null);
-          }}
-          className={
-            mode === "signin"
-              ? "min-h-10 rounded-md bg-white px-3 text-sm font-medium text-slate-950 shadow-2xs"
-              : "min-h-10 rounded-md px-3 text-sm font-medium text-slate-600 hover:text-slate-900"
-          }
-        >
-          Sign in
-        </button>
-        <button
-          type="button"
-          aria-pressed={mode === "signup"}
-          onClick={() => {
-            setMode("signup");
-            setErrorMsg(null);
-          }}
-          className={
-            mode === "signup"
-              ? "min-h-10 rounded-md bg-white px-3 text-sm font-medium text-slate-950 shadow-2xs"
-              : "min-h-10 rounded-md px-3 text-sm font-medium text-slate-600 hover:text-slate-900"
-          }
-        >
-          Create account
-        </button>
-      </div>
-
-      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-        {mode === "signup" && (
-          <>
-            <div>
-              <label
-                htmlFor="auth-fullname"
-                className="block text-sm font-medium text-slate-800"
-              >
-                Full name
-              </label>
-              <input
-                id="auth-fullname"
-                name="name"
-                type="text"
-                autoComplete="name"
-                enterKeyHint="next"
-                maxLength={120}
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Amina Hassan"
-                className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="auth-org"
-                className="block text-sm font-medium text-slate-800"
-              >
-                Organization (optional)
-              </label>
-              <input
-                id="auth-org"
-                name="organization"
-                type="text"
-                autoComplete="organization"
-                enterKeyHint="next"
-                maxLength={160}
-                value={organization}
-                onChange={(e) => setOrganization(e.target.value)}
-                placeholder="Community Food Pantry or Mutual Aid"
-                className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
-              />
-            </div>
-          </>
-        )}
-
-        <div>
-          <label
-            htmlFor="auth-email"
-            className="block text-sm font-medium text-slate-800"
+      {sentTo ? (
+        <div className="mt-5 space-y-4">
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 text-sm text-emerald-950"
           >
-            Email
-          </label>
-          <input
-            id="auth-email"
-            name="email"
-            type="email"
-            autoComplete="username"
-            spellCheck={false}
-            enterKeyHint="next"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@organization.org"
-            className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
-          />
-        </div>
+            <p className="font-semibold">Check your email for your sign-in link</p>
+            <p className="mt-1 text-xs leading-relaxed text-emerald-900">
+              We sent a one-click link from <strong>FirstHelp</strong> to{" "}
+              <strong className="break-all">{sentTo}</strong>. Open it on this device
+              to sign in automatically — no password required.
+            </p>
+          </div>
 
-        <div>
-          <div className="flex items-center justify-between">
-            <label
-              htmlFor="auth-password"
-              className="block text-sm font-medium text-slate-800"
+          {errorMsg && (
+            <div
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900"
             >
-              Password
-            </label>
+              {errorMsg}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <button
               type="button"
-              aria-pressed={showPassword}
-              onClick={() => setShowPassword((prev) => !prev)}
+              disabled={busy || cooldownSeconds > 0}
+              onClick={() => sendLink(sentTo)}
+              className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-50"
+            >
+              {busy
+                ? "Sending..."
+                : cooldownSeconds > 0
+                  ? `Resend link (${cooldownSeconds}s)`
+                  : "Resend link"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSentTo(null);
+                setErrorMsg(null);
+                setCooldownSeconds(0);
+              }}
               className="text-xs font-medium text-[#0b5d56] hover:underline"
             >
-              {showPassword ? "Hide" : "Show"}
+              Use a different email
             </button>
           </div>
-          <input
-            id="auth-password"
-            name="password"
-            type={showPassword ? "text" : "password"}
-            autoComplete={mode === "signin" ? "current-password" : "new-password"}
-            aria-describedby={mode === "signup" ? "auth-password-hint" : undefined}
-            enterKeyHint="done"
-            minLength={8}
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
-          />
-          {mode === "signup" && (
-            <p id="auth-password-hint" className="mt-1 text-xs text-slate-500">
-              Minimum 8 characters.
-            </p>
-          )}
         </div>
-
-        {errorMsg && (
-          <div
-            role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900"
-          >
-            {errorMsg}
+      ) : (
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <div>
+            <label
+              htmlFor="auth-email"
+              className="block text-sm font-medium text-slate-800"
+            >
+              Email address
+            </label>
+            <input
+              id="auth-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              spellCheck={false}
+              enterKeyHint="send"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@organization.org"
+              className="mt-1 block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
+            />
+            <p className="mt-1.5 text-xs text-slate-500">
+              We&apos;ll email you a one-click magic link — works for both new and
+              returning accounts with no password to remember.
+            </p>
           </div>
-        )}
 
-        <button
-          type="submit"
-          disabled={busy}
-          className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[#0b5d56] px-4 text-sm font-medium text-white transition hover:bg-[#084742] disabled:opacity-60"
-        >
-          {busy
-            ? mode === "signin"
-              ? "Signing in..."
-              : "Creating account..."
-            : mode === "signin"
-              ? "Sign in"
-              : "Create account"}
-        </button>
-      </form>
+          <div>
+            <button
+              type="button"
+              aria-expanded={showProfileFields}
+              onClick={() => setShowProfileFields((prev) => !prev)}
+              className="text-xs font-medium text-[#0b5d56] hover:underline"
+            >
+              {showProfileFields
+                ? "Hide optional name & organization"
+                : "+ First time? Add your name & organization (optional)"}
+            </button>
+
+            {showProfileFields && (
+              <div className="mt-3 space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <div>
+                  <label
+                    htmlFor="auth-fullname"
+                    className="block text-xs font-medium text-slate-700"
+                  >
+                    Full name (optional)
+                  </label>
+                  <input
+                    id="auth-fullname"
+                    name="name"
+                    type="text"
+                    autoComplete="name"
+                    maxLength={120}
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Amina Hassan"
+                    className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="auth-org"
+                    className="block text-xs font-medium text-slate-700"
+                  >
+                    Organization (optional)
+                  </label>
+                  <input
+                    id="auth-org"
+                    name="organization"
+                    type="text"
+                    autoComplete="organization"
+                    maxLength={160}
+                    value={organization}
+                    onChange={(e) => setOrganization(e.target.value)}
+                    placeholder="Community Food Pantry or Mutual Aid"
+                    className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {errorMsg && (
+            <div
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900"
+            >
+              {errorMsg}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[#0b5d56] px-4 text-sm font-semibold text-white transition hover:bg-[#084742] disabled:opacity-60"
+          >
+            {busy ? "Sending sign-in link..." : "Email me a sign-in link"}
+          </button>
+        </form>
+      )}
     </section>
   );
 }
